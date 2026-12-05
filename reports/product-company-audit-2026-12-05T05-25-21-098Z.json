@@ -1,0 +1,391 @@
+{
+  "files": 19,
+  "sheets": 68,
+  "inventory": [
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase first week",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger report",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Supplier Aging",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "COA",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Auguest PO",
+      "evidenceRows": 751
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Price List",
+      "evidenceRows": 1940
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase second week",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Third week",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase fourth weeks",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "COA",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "aging pivot",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Supplier Aging",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Sheet2",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger Report",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "July PO",
+      "evidenceRows": 670
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Price List",
+      "evidenceRows": 1917
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice first week",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice second week",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice Third week",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice fourth week",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Dashboard",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Payable summary",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Payable Aging",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Unpaid Invoice detail",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Creditnote",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger Report",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "WT",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "June PO",
+      "evidenceRows": 677
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "COA",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Price List",
+      "evidenceRows": 1880
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "June PO",
+      "evidenceRows": 677
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "July PO",
+      "evidenceRows": 670
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "August PO",
+      "evidenceRows": 751
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "iStock",
+      "evidenceRows": 1511
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "Mega Sale By Details By Item",
+      "evidenceRows": 1141
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAILS",
+      "evidenceRows": 838
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "iStock",
+      "evidenceRows": 1485
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "MA EI SALE PRODUCT",
+      "evidenceRows": 794
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "Mega Sale By Detail By Items",
+      "evidenceRows": 983
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "iStock",
+      "evidenceRows": 1395
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAIL",
+      "evidenceRows": 826
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "Mega Sale By Items By Detail",
+      "evidenceRows": 1067
+    },
+    {
+      "file": "data-files/03-receivable/jun july aug receivable.xlsx",
+      "sheet": "July",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/03-receivable/jun july aug receivable.xlsx",
+      "sheet": "June",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/03-receivable/jun july aug receivable.xlsx",
+      "sheet": "August",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/04-stock/AUGUST 2026 STOCK.xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/04-stock/JULY 2026 STOCK.xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/04-stock/JUNE 2026 STOCK.xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/04-stock/June,July ,August 2026 Stock.xlsx",
+      "sheet": "June",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/04-stock/June,July ,August 2026 Stock.xlsx",
+      "sheet": "July",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/04-stock/June,July ,August 2026 Stock.xlsx",
+      "sheet": "August",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/05-lots-returns/EXP .xlsx",
+      "sheet": "StoreIn List",
+      "evidenceRows": 256
+    },
+    {
+      "file": "data-files/05-lots-returns/Exp Date (Mega).xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/05-lots-returns/RETURN QTY BY DETAIL(JUN-AUG).xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/05-lots-returns/STOCK BY PRICE.xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/05-lots-returns/Stock Status (Exp Date).xlsx",
+      "sheet": "Sheet1",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/June,July,August 2026 Stock.xlsx",
+      "sheet": "June",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/June,July,August 2026 Stock.xlsx",
+      "sheet": "July",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/June,July,August 2026 Stock.xlsx",
+      "sheet": "August",
+      "evidenceRows": 0
+    },
+    {
+      "file": "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx",
+      "sheet": "I Stock",
+      "evidenceRows": 14307
+    },
+    {
+      "file": "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx",
+      "sheet": "Mega",
+      "evidenceRows": 10563
+    },
+    {
+      "file": "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx",
+      "sheet": "Zifam",
+      "evidenceRows": 8277
+    }
+  ],
+  "changes": [
+    {
+      "id": "cmwlmgk3m08t908jp7ifua1dk",
+      "userId": "f65gNBze08FouWrKvgjXMMuE4Zb4I5r8",
+      "itemCode": "KLB-K00015-1S",
+      "itemName": "KALMECO 500MCG (10X10S) CAP-FOC",
+      "company": "mega",
+      "status": "confirmed",
+      "method": "client confirmation",
+      "evidence": []
+    },
+    {
+      "id": "cmwlmgk3m08ta08jpm8cqkoe3",
+      "userId": "f65gNBze08FouWrKvgjXMMuE4Zb4I5r8",
+      "itemCode": "LUP-R050852",
+      "itemName": "RCINEX KID NS (3X28 )TABLET",
+      "company": "mega",
+      "status": "confirmed",
+      "method": "client confirmation",
+      "evidence": []
+    },
+    {
+      "id": "cmwlmbfqu07h108jpmfbarqjq",
+      "userId": "f65gNBze08FouWrKvgjXMMuE4Zb4I5r8",
+      "itemCode": "RC036",
+      "itemName": "Ostonil Plus",
+      "company": "rcp",
+      "status": "confirmed",
+      "method": "client confirmation",
+      "evidence": []
+    },
+    {
+      "id": "cmwlmgk3m08tb08jppkezhztp",
+      "userId": "f65gNBze08FouWrKvgjXMMuE4Zb4I5r8",
+      "itemCode": "UNP-P051212-G",
+      "itemName": "PM-MUG (UNIENZYME)",
+      "company": "mega",
+      "status": "confirmed",
+      "method": "client confirmation",
+      "evidence": []
+    }
+  ],
+  "unresolved": [],
+  "artifacts": [],
+  "stockArtifacts": []
+}

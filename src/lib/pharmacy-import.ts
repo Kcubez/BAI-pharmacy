@@ -1,3 +1,4 @@
+import { companyEvidenceFromSheets, confirmedProductCompany, createCompanyMatcher, isStockArtifact } from "@/lib/pharmacy-product-company";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
@@ -236,7 +237,7 @@ async function resolveProductId(
   extra?: { principal?: string | null; unitPrice?: number | null },
 ): Promise<string | null> {
   const itemCodeNormalized = normalizeCode(itemCode);
-  if (!itemCodeNormalized) return null;
+  if (!itemCodeNormalized || isStockArtifact(itemCode, itemName)) return null;
   const cached = ctx.productCache.get(itemCodeNormalized);
   if (cached !== undefined) return cached;
   const row = await prisma.pharmaProduct.upsert({
@@ -272,7 +273,7 @@ async function bulkEnsureProducts(
   const byCode = new Map<string, { name?: unknown; principal?: string | null; unitPrice?: number | null }>();
   for (const it of items) {
     const code = normalizeCode(it.code);
-    if (!code || ctx.productCache.has(code)) continue;
+    if (!code || isStockArtifact(it.code, it.name) || ctx.productCache.has(code)) continue;
     if (!byCode.has(code)) byCode.set(code, it);
   }
   const codes = [...byCode.keys()];
@@ -351,7 +352,7 @@ async function bulkEnrichProducts(
     n += await prisma.$executeRaw`
       UPDATE pharma_product AS p SET
         item_name = v.name,
-        principal = v.principal,
+        principal = COALESCE(v.principal, p.principal),
         unit_price = v.unit_price,
         updated_at = NOW(),
         deleted_at = NULL,
@@ -557,7 +558,7 @@ export function parseStockSheet(
   const parsed = sheet.rows.flatMap((row) => {
     const get = makeRowAccessor(row);
     const itemCode = normalizeCode(get("item code"));
-    if (!itemCode) return [];
+    if (!itemCode || isStockArtifact(itemCode, get("item name"))) return [];
     return [
       {
         importKey: `ph:stock:${userId}:${year}-${month}:${String(get("item code")).trim()}`,
@@ -1581,6 +1582,26 @@ export async function importPharmacyWorkbook(
       default:
         summaries.push(emptySummary("unknown", sheet.sheetName, sheet.rows.length));
     }
+  }
+  // Reconcile missing companies after every upload, independent of file order.
+  const products = await prisma.pharmaProduct.findMany({
+    where: { userId, deletedAt: null },
+    select: { id: true, itemCode: true, itemName: true, principal: true },
+  });
+  const evidence = companyEvidenceFromSheets(sheets, sourceFileName);
+  for (const product of products) {
+    if (product.principal?.trim()) evidence.push({ code: product.itemCode, name: product.itemName, company: product.principal, source: "existing product master" });
+  }
+  const match = createCompanyMatcher(evidence);
+  for (const product of products) {
+    const confirmed = confirmedProductCompany(product.itemCode, product.itemName);
+    if ((!confirmed && product.principal?.trim()) || isStockArtifact(product.itemCode, product.itemName)) continue;
+    const result = match(product);
+    if (!result.company || product.principal === result.company) continue;
+    await prisma.pharmaProduct.updateMany({
+      where: { id: product.id, userId, deletedAt: null, ...(confirmed ? { principal: product.principal } : { OR: [{ principal: null }, { principal: "" }] }) },
+      data: { principal: result.company },
+    });
   }
   return summaries;
 }

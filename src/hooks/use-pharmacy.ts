@@ -1,12 +1,12 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 export const pharmacyKeys = {
   all: ["pharmacy"] as const,
-  overview: (period: string) => [...pharmacyKeys.all, "overview", period] as const,
-  sales: (period: string) => [...pharmacyKeys.all, "sales", period] as const,
+  overview: (period: string, company = "") => [...pharmacyKeys.all, "overview-company-v2", period, company] as const,
+  sales: (period: string, company = "") => [...pharmacyKeys.all, "sales-company-v2", period, company] as const,
   ar: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "ar", period, page, limit] as const,
   inventory: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "inventory", period, page, limit] as const,
   payables: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "payables", period, page, limit] as const,
@@ -46,6 +46,8 @@ export interface CompanyHealth {
 }
 
 export interface PharmacyOverview {
+  company?: string;
+  targetScope?: "unavailable" | "workspace";
   hasData: boolean;
   period: string;
   anchor: { period: "month" | "year"; year: number; month: number; label: string };
@@ -89,18 +91,27 @@ export interface PharmacyArRow {
   customerName: string | null;
   region: string | null;
   invoiceNo: string;
+  creditTerms: number | null;
+  paymentStatus: string | null;
   invoiceDate: string | null;
   dueDate: string | null;
   amount: number;
-  overdueDays: number;
+  overdueDays: number | null;
   priority: number;
   bucket: string;
 }
 
 export interface PharmacyAr {
+  asOf?: string;
+  available?: boolean;
+  historical?: boolean;
+  unavailableCount?: number;
+  reason?: string | null;
+  overdue?: {amount:number|null;count:number|null};
+  unaged?: {amount:number|null;count:number|null};
   buckets: Array<{ bucket: string; count: number; amount: number }>;
-  current: { count: number; amount: number };
-  total: { count: number; amount: number };
+  current: { count: number|null; amount: number|null };
+  total: { count: number|null; amount: number|null };
   page: number;
   limit: number;
   totalPriority: number;
@@ -196,10 +207,10 @@ export interface PharmaRecommendation {
   priority: "high" | "medium" | "low";
 }
 
-export function usePharmacyRecommendations(periodKey?: string, enabled = true) {
-  const query = periodKey ? `?${periodQuery(periodKey)}` : "";
+export function usePharmacyRecommendations(periodKey?: string, enabled = true, company = "") {
+  const query = `?${periodKey ? periodQuery(periodKey) : ""}&company=${encodeURIComponent(company)}`;
   return useQuery({
-    queryKey: [...pharmacyKeys.all, "recommendations", periodKey ?? "current"] as const,
+    queryKey: [...pharmacyKeys.all, "recommendations-company-v2", periodKey ?? "current", company] as const,
     meta: { background: true },
     queryFn: ({ signal }) =>
       getJson<{ recommendations: PharmaRecommendation[]; source: string; month?: string }>(
@@ -260,62 +271,59 @@ export function periodQuery(period: string): string {
   return "period=overall";
 }
 
-export function usePharmacyTeam(period: string, enabled = true) {
+export function usePharmacyTeam(period: string, enabled = true, company = "") {
   return useQuery({
-    queryKey: pharmacyKeys.team(period),
-    queryFn: ({ signal }) => getJson<PharmacyTeam>(`/api/pharmacy/team?${periodQuery(period)}`, signal),
+    queryKey: [...pharmacyKeys.team(period), company],
+    queryFn: ({ signal }) => getJson<PharmacyTeam>(`/api/pharmacy/team?${periodQuery(period)}&company=${encodeURIComponent(company)}`, signal),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === company ? previous : undefined,
     enabled,
   });
 }
 
-export function usePharmacyOverview(period: string, enabled = true) {
+export function usePharmacyOverview(period: string, enabled = true, company = "") {
   return useQuery({
-    queryKey: pharmacyKeys.overview(period),
-    queryFn: ({ signal }) => getJson<PharmacyOverview>(`/api/pharmacy/overview?${periodQuery(period)}`, signal),
+    queryKey: pharmacyKeys.overview(period, company),
+    queryFn: ({ signal }) => getJson<PharmacyOverview>(`/api/pharmacy/overview?${periodQuery(period)}&company=${encodeURIComponent(company)}`, signal),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
     enabled,
   });
 }
 
-export function usePharmacySales(period: string, enabled = true) {
+export function usePharmacySales(period: string, enabled = true, company = "") {
   return useQuery({
-    queryKey: pharmacyKeys.sales(period),
-    queryFn: ({ signal }) => getJson<PharmacySales>(`/api/pharmacy/sales-analysis?${periodQuery(period)}`, signal),
+    queryKey: pharmacyKeys.sales(period, company),
+    queryFn: ({ signal }) => getJson<PharmacySales>(`/api/pharmacy/sales-analysis?${periodQuery(period)}&company=${encodeURIComponent(company)}`, signal),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
     enabled,
   });
 }
 
-export function usePharmacyAr(period: string, page = 1, limit = 10, search = "", enabled = true) {
+export function usePharmacyAr(period: string, page = 1, limit = 10, search = "", enabled = true, company = "", asOf = "", sort = "priority") {
   return useQuery({
-    queryKey: [...pharmacyKeys.ar(period, page, limit), search] as const,
-    queryFn: ({ signal }) => getJson<PharmacyAr>(`/api/pharmacy/ar-aging?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}`, signal),
+    queryKey: [...pharmacyKeys.ar(period, page, limit), search, company, asOf, sort] as const,
+    queryFn: ({ signal }) => getJson<PharmacyAr>(`/api/pharmacy/ar-aging?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&company=${encodeURIComponent(company)}${asOf ? `&asOf=${encodeURIComponent(asOf)}` : ""}&sort=${sort}`, signal),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
     enabled,
   });
 }
 
-export function usePharmacyInventory(period: string, page = 1, limit = 10, search = "", tab = "reorder", sort = "cover", enabled = true) {
+export function usePharmacyInventory(period: string, page = 1, limit = 10, search = "", tab = "reorder", sort = "cover", enabled = true, company = "") {
   return useQuery({
-    queryKey: [...pharmacyKeys.inventory(period, page, limit), search, tab, sort] as const,
-    queryFn: ({ signal }) => getJson<PharmacyInventory>(`/api/pharmacy/inventory?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&tab=${tab}&sort=${sort}`, signal),
+    queryKey: [...pharmacyKeys.inventory(period, page, limit), search, tab, sort, company] as const,
+    queryFn: ({ signal }) => getJson<PharmacyInventory>(`/api/pharmacy/inventory?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&tab=${tab}&sort=${sort}&company=${encodeURIComponent(company)}`, signal),
     staleTime: 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === company ? previous : undefined,
     enabled,
   });
 }
 
-export function usePharmacyPayables(period: string, page = 1, limit = 10, search = "", enabled = true) {
+export function usePharmacyPayables(period: string, page = 1, limit = 10, search = "", enabled = true, company = "") {
   return useQuery({
-    queryKey: [...pharmacyKeys.payables(period, page, limit), search] as const,
-    queryFn: ({ signal }) => getJson<PharmacyPayables>(`/api/pharmacy/payables?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}`, signal),
+    queryKey: [...pharmacyKeys.payables(period, page, limit), search, company] as const,
+    queryFn: ({ signal }) => getJson<PharmacyPayables>(`/api/pharmacy/payables?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&company=${encodeURIComponent(company)}`, signal),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === company ? previous : undefined,
     enabled,
   });
 }
@@ -402,5 +410,19 @@ export function usePharmacyRestore() {
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Restore failed");
     },
+  });
+}
+
+export function useExportPharmacyAr() {
+  return useMutation({
+    mutationFn: async (input: {period:string;company:string;asOf:string;search:string;sort:string}) => {
+      const params = `${periodQuery(input.period)}&company=${encodeURIComponent(input.company)}&asOf=${input.asOf}&q=${encodeURIComponent(input.search)}&sort=${input.sort}`;
+      const response = await fetch(`/api/pharmacy/ar-aging/export?${params}`, {cache:"no-store"});
+      if(!response.ok) throw new Error((await response.json()).message ?? "Export failed");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");link.href=url;link.download=`ar-collection-priority-${input.asOf}.xlsx`;
+      document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Export failed"),
   });
 }

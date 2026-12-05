@@ -13,7 +13,7 @@ export const OPEN_AR_STATUSES: string[] = ["pending", "overdue"];
 export const OPEN_AP_STATUSES: string[] = ["unpaid", "overdue", "partial"];
 
 /** AR aging bucket labels, in order. */
-export const AR_BUCKETS = ["0-7", "8-15", "16-30", "31-60", "61-90", "90+"] as const;
+export const AR_BUCKETS = ["1-30", "31-60", "61-90", "90+"] as const;
 export type ArBucket = (typeof AR_BUCKETS)[number];
 
 /** Pharmacy workbook sheet kinds produced by detectPharmaSheetKind. */

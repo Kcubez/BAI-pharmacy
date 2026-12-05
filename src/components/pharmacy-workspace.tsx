@@ -1,7 +1,8 @@
 "use client";
+import { companyLabel } from "@/lib/pharmacy-company";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { convertBurmeseDigits } from "@/lib/text-normalize";
 import {
   AlertTriangle,
@@ -40,6 +41,8 @@ import { VirtualTable } from "@/components/virtual-table";
 import { parseAsInteger, parseAsString, parseAsStringEnum, useQueryState } from "nuqs";
 import { CommerceBarChart, ExpenseBreakdownChart, FinanceTimelineChart } from "@/components/commerce-charts";
 import { FinanceKpiCard, ServiceKpiCard, CARD_ACCENTS } from "@/components/commerce-cards";
+import { PharmacyCompanyFilter } from "@/components/pharmacy-company-filter";
+import { usePharmacyCompany } from "@/hooks/use-pharmacy-company";
 import { PeriodFilterBar, filterToPeriodKey } from "@/components/period-filter-bar";
 import { useDateFilter } from "@/hooks/use-date-filter";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -47,6 +50,7 @@ import { PharmacyDataManagement } from "@/components/pharmacy-data-management";
 import { DestructiveConfirmDialog } from "@/components/ui/destructive-confirm-dialog";
 import {
   usePharmacyAr,
+  useExportPharmacyAr,
   usePharmacyDeleteAll,
   usePharmacyImport,
   usePharmacyInventory,
@@ -131,21 +135,21 @@ function ErrorBox({ message, onRetry }: { message: string; onRetry: () => void }
   );
 }
 
-function ScopedDeleteButton({ scope, label }: { scope: Exclude<PharmaDeleteScope, "all">; label: string }) {
+function ScopedDeleteButton({ scope, label, allCompanies = false }: { scope: Exclude<PharmaDeleteScope, "all">; label: string; allCompanies?: boolean }) {
   const mutation = usePharmacyDeleteAll();
   const [open, setOpen] = useState(false);
   return <>
     <Button
       variant="outline"
-      size="lg"
-      className="px-3 text-[0.8rem] text-destructive hover:text-destructive"
+      className="h-10 rounded-lg bg-card px-3 text-sm font-medium text-destructive shadow-none hover:text-destructive"
       onClick={() => setOpen(true)}
+      title={allCompanies ? "Deletes receivables for all companies; active filters do not limit deletion." : undefined}
     >
       <Trash2 data-icon="inline-start" />Delete {label}
     </Button>
     {open && <DestructiveConfirmDialog
-      title={`Delete ${label}?`}
-      description={`This removes the ${label.toLowerCase()} source data from reports. It is moved to Trash and can be restored.`}
+      title={allCompanies ? `Delete ${label} for all companies?` : `Delete ${label}?`}
+      description={allCompanies ? "This removes receivables for all companies, regardless of the selected company, invoice dates or as-of date. Records are moved to Trash and can be restored." : `This removes the ${label.toLowerCase()} source data from reports. It is moved to Trash and can be restored.`}
       confirmLabel={`Delete ${label}`}
       confirmationText="DELETE"
       isPending={mutation.isPending}
@@ -256,10 +260,10 @@ function PharmaTargetsDialog({
   );
 }
 
-function PharmaSuggestions({ periodKey, enabled = true }: { periodKey?: string; enabled?: boolean }) {
+function PharmaSuggestions({ periodKey, enabled = true, company = "" }: { periodKey?: string; enabled?: boolean; company?: string }) {
   const router = useRouter();
   const [visible, setVisible] = useState(true);
-  const rec = usePharmacyRecommendations(periodKey, enabled);
+  const rec = usePharmacyRecommendations(periodKey, enabled, company);
   const items = rec.data?.recommendations ?? [];
   if (!rec.isPending && items.length === 0) return null;
   return (
@@ -306,14 +310,14 @@ function PharmaSuggestions({ periodKey, enabled = true }: { periodKey?: string; 
                   </div>
                   <div className="mt-3.5 flex justify-start">
                     <button
-                      onClick={() => router.push(r.link)}
+                      onClick={() => router.push(companyDetailsLink(r.link, company))}
                       className={`${
                         isAlert
                           ? 'bg-amber-600 hover:bg-amber-700 text-white'
                           : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                       } px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm cursor-pointer inline-flex items-center gap-1`}
                     >
-                      View details
+                      {company && !supportsCompany(r.link) ? "View all company records" : "View details"}
                     </button>
                   </div>
                 </div>
@@ -326,7 +330,7 @@ function PharmaSuggestions({ periodKey, enabled = true }: { periodKey?: string; 
   );
 }
 
-function OperationalAlerts({ alerts }: { alerts: NonNullable<import("@/hooks/use-pharmacy").PharmacyOverview["alerts"]> }) {
+function OperationalAlerts({ alerts, company = "" }: { company?: string; alerts: NonNullable<import("@/hooks/use-pharmacy").PharmacyOverview["alerts"]> }) {
   const router = useRouter();
   const requiresAttention = alerts.some((alert) => alert.tone !== "emerald");
 
@@ -360,8 +364,8 @@ function OperationalAlerts({ alerts }: { alerts: NonNullable<import("@/hooks/use
                   <Badge variant={alert.tone === "red" ? "destructive" : "outline"}>{label}</Badge>
                 </div>
                 <AlertDescription>{alert.detail}</AlertDescription>
-                <Button variant="link" size="sm" onClick={() => router.push(action.href)} className="mt-1.5 -ml-2">
-                  {action.label}
+                <Button variant="link" size="sm" onClick={() => router.push(companyDetailsLink(action.href, company))} className="mt-1.5 -ml-2">
+                  {company && !supportsCompany(action.href) ? "View all company records" : action.label}
                   <ArrowUpRight data-icon="inline-end" />
                 </Button>
               </div>
@@ -373,43 +377,46 @@ function OperationalAlerts({ alerts }: { alerts: NonNullable<import("@/hooks/use
   );
 }
 
+function supportsCompany(link: string) { return ["/pharmacy", "/pharmacy/sales"].includes(link.split("?")[0]); }
+function companyDetailsLink(link: string, company: string) {
+  if (!supportsCompany(link)) return link;
+  const url = new URL(link, window.location.origin);
+  const current = new URLSearchParams(window.location.search);
+  for (const key of ["period", "year", "month", "day", "from", "to"]) if (current.has(key)) url.searchParams.set(key, current.get(key)!);
+  url.searchParams.set("company", company);
+  return `${url.pathname}?${url.searchParams}`;
+}
+
 function OverviewView() {
   const filter = useDateFilter("pharmacy_filter:overview", { defaultPeriod: "month" });
   const periodKey = filterToPeriodKey(filter);
-  const q = usePharmacyOverview(periodKey, filter.isReady);
+  const companyFilter = usePharmacyCompany();
+  const q = usePharmacyOverview(periodKey, filter.isReady && companyFilter.isReady, companyFilter.company);
   const saveTargets = useSavePharmacyTargets();
   const [targetsOpen, setTargetsOpen] = useState(false);
   const d = q.data;
-  const showTargets = filter.period === "month" || filter.period === "year";
+  const showTargets = !companyFilter.company && (filter.period === "month" || filter.period === "year");
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">CEO Overview</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Pharmaceutical distribution intelligence and target pacing.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Sales, collections and working capital at a glance.</p>
         </div>
-        <div className="workspace-filter flex flex-wrap items-center gap-2">
-          <PeriodFilterBar
-            filter={filter}
-            isLoading={q.isFetching && !q.isPending}
-            action={
-              showTargets ? (
-                <Button
-                  onClick={() => setTargetsOpen(true)}
-                  className="h-9 gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 cursor-pointer"
-                >
-                  <Target className="h-4 w-4" />Set Targets
-                </Button>
-              ) : undefined
-            }
-          />
+        <div aria-label="Overview filters" className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+          <PharmacyCompanyFilter filter={companyFilter} />
+          <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={showTargets ? <Button
+            onClick={() => setTargetsOpen(true)}
+            className="h-10 shrink-0 gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+          ><Target className="h-4 w-4" />Set Targets</Button> : undefined} />
         </div>
       </div>
+      {companyFilter.company && <p className="text-xs text-muted-foreground">Showing {companyLabel(companyFilter.company)}. Company targets and limits are not configured.</p>}
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="Overview load မရပါ — previous import လုပ်ပြီးပြီလား စစ်ပါ။" onRetry={() => q.refetch()} />}
       {d && (
         <>
-          {targetsOpen && <PharmaTargetsDialog
+          {targetsOpen && !companyFilter.company && <PharmaTargetsDialog
             open={targetsOpen}
             onOpenChange={setTargetsOpen}
             anchor={d.anchor}
@@ -429,67 +436,52 @@ function OverviewView() {
             }}
           />}
           <FadeIn className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <ServiceKpiCard
-              title="Sales" value={mmk(d.sales.total)} target={d.sales.target ? `${mmk(d.sales.target)} MMK` : "No target"}
+            <ServiceKpiCard title="Sales" value={mmk(d.sales.total)}
+              target={d.sales.target ? `${mmk(d.sales.target)} MMK` : companyFilter.company ? "Company target unavailable" : "No target"}
               expected={d.sales.kpi.expected != null ? `Expected: ${mmk(d.sales.kpi.expected)} · ${d.sales.lines} lines` : `${d.sales.lines} lines`}
               status={d.sales.kpi.status} statusTone={d.sales.kpi.tone === "emerald" ? "good" : d.sales.kpi.tone === "red" ? "bad" : "muted"}
-              icon={TrendingUp} progressPercent={d.sales.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.sky}
-            />
-            <ServiceKpiCard
-              title="Collection" value={mmk(d.collection.total)} target={d.collection.target ? `${mmk(d.collection.target)} MMK` : "No target"}
+              icon={TrendingUp} progressPercent={d.sales.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.sky} />
+            <ServiceKpiCard title="Collection" value={mmk(d.collection.total)}
+              target={d.collection.target ? `${mmk(d.collection.target)} MMK` : companyFilter.company ? "Company target unavailable" : "No target"}
               expected={d.collection.kpi.expected != null ? `Expected: ${mmk(d.collection.kpi.expected)} · ${d.collection.invoices} paid` : `${d.collection.invoices} invoices paid`}
               status={d.collection.kpi.status} statusTone={d.collection.kpi.tone === "emerald" ? "good" : d.collection.kpi.tone === "red" ? "bad" : "muted"}
-              icon={Wallet} progressPercent={d.collection.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.emerald}
-            />
-            <ServiceKpiCard
-              title="Purchases" value={mmk(d.purchases.total)} target={d.purchases.target ? `${mmk(d.purchases.target)} MMK` : "No limit"}
+              icon={Wallet} progressPercent={d.collection.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.emerald} />
+            <ServiceKpiCard title="Purchases" value={mmk(d.purchases.total)}
+              target={d.purchases.target ? `${mmk(d.purchases.target)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={`${d.purchases.invoices} invoices`} status={d.purchases.kpi.status}
               statusTone={d.purchases.kpi.tone === "emerald" ? "good" : d.purchases.kpi.tone === "red" ? "bad" : "muted"}
-              icon={ReceiptText} progressPercent={d.purchases.kpi.progress} accent={CARD_ACCENTS.red}
-            />
-            <ServiceKpiCard
-              title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)} target={d.ar.limit != null ? `${mmk(d.ar.limit)} MMK` : "No limit"}
-              expected={d.ar.available === false ? "Historical balance unavailable\nPayment dates or invoice dates missing" : `Overdue ${mmk(d.ar.overdue)}\n${mmk(d.ar.openCount)} open invoices${d.ar.dataPeriod ? ` · latest source: ${d.ar.dataPeriod}` : ""}`} status={d.ar.available === false ? "Unavailable" : d.ar.kpi.status}
+              icon={ReceiptText} progressPercent={d.purchases.kpi.progress} accent={CARD_ACCENTS.red} />
+            <ServiceKpiCard title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)}
+              target={d.ar.limit != null ? `${mmk(d.ar.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
+              expected={d.ar.available === false ? "Historical balance unavailable\nPayment dates or invoice dates missing" : `Overdue ${mmk(d.ar.overdue)}\n${mmk(d.ar.openCount)} open invoices${d.ar.dataPeriod ? ` · latest source: ${d.ar.dataPeriod}` : ""}`}
+              status={d.ar.available === false ? "Unavailable" : d.ar.kpi.status}
               statusTone={d.ar.available === false ? "muted" : d.ar.kpi.tone === "emerald" ? "good" : d.ar.kpi.tone === "red" ? "bad" : "muted"}
-              emptyState={d.ar.available === false ? {
-                asOf: d.ar.asOf,
-                description: "ဒီရက်အထိ ရရန်ကျန်ငွေတွက်ဖို့ ငွေရှင်းမှတ်တမ်း လိုအပ်ပါတယ်။",
-                href: "/pharmacy/ar", actionLabel: "View customer invoices",
-              } : undefined}
-              icon={Users} progressPercent={d.ar.available === false ? 0 : d.ar.kpi.progress}
-              accent={CARD_ACCENTS.amber}
-            />
-            <ServiceKpiCard
-              title="AP Outstanding" value={mmk(d.ap.outstanding)} target={d.ap.limit != null ? `${mmk(d.ap.limit)} MMK` : "No limit"}
+              emptyState={d.ar.available === false ? { asOf: d.ar.asOf, description: "ဒီရက်အထိ ရရန်ကျန်ငွေတွက်ဖို့ ငွေရှင်းမှတ်တမ်း လိုအပ်ပါတယ်။", href: "/pharmacy/ar", actionLabel: "View customer invoices" } : undefined}
+              icon={Users} progressPercent={d.ar.available === false ? 0 : d.ar.kpi.progress} accent={CARD_ACCENTS.amber} />
+            <ServiceKpiCard title="AP Outstanding" value={mmk(d.ap.outstanding)}
+              target={d.ap.limit != null ? `${mmk(d.ap.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={`Overdue ${mmk(d.ap.overdue)}\n${mmk(d.ap.openCount)} open invoices · selected invoice period`} status={d.ap.kpi.status}
               statusTone={d.ap.kpi.tone === "emerald" ? "good" : d.ap.kpi.tone === "red" ? "bad" : "muted"}
-              icon={Truck} progressPercent={d.ap.kpi.progress}
-              accent={CARD_ACCENTS.orange}
-            />
-            <ServiceKpiCard
-              title={d.stock.period ? `Stock Value · ${d.stock.period}` : "Stock Value"} value={mmk(d.stock.value)} target={`${d.stock.skus} SKUs`}
-              expected={d.stock.period ? `Month-end snapshot · ${d.stock.period}\nLatest available as of ${d.stock.asOf}` : "No snapshot available for this period"} status={d.stock.skus > 0 ? (d.stock.period && d.stock.asOf && d.stock.period < d.stock.asOf.slice(0, 7) ? "Older snapshot" : "Snapshot") : "No stock yet"}
-              statusTone={d.stock.skus > 0 ? "good" : "muted"}
-              icon={Package} accent={CARD_ACCENTS.violet}
-            />
-            <ServiceKpiCard
-              title="Collection − Purchases" value={mmk(d.cash.net)} target=""
+              icon={Truck} progressPercent={d.ap.kpi.progress} accent={CARD_ACCENTS.orange} />
+            <ServiceKpiCard title={d.stock.period ? `Stock Value · ${d.stock.period}` : "Stock Value"} value={mmk(d.stock.value)} target={`${d.stock.skus} SKUs`}
+              expected={d.stock.period ? `Month-end snapshot · ${d.stock.period}\nLatest available as of ${d.stock.asOf}` : "No snapshot available for this period"}
+              status={d.stock.skus > 0 ? (d.stock.period && d.stock.asOf && d.stock.period < d.stock.asOf.slice(0, 7) ? "Older snapshot" : "Snapshot") : "No stock yet"}
+              statusTone={d.stock.skus > 0 ? "good" : "muted"} icon={Package} accent={CARD_ACCENTS.violet} />
+            <ServiceKpiCard title="Collection − Purchases" value={mmk(d.cash.net)} target=""
               expected="Invoice comparison · not cash balance" status={d.cash.net >= 0 ? "Positive" : "Negative"}
-              statusTone={d.cash.net >= 0 ? "good" : "bad"}
-              icon={DollarSign} accent={CARD_ACCENTS.indigo}
-            />
+              statusTone={d.cash.net >= 0 ? "good" : "bad"} icon={DollarSign} accent={CARD_ACCENTS.indigo} />
           </FadeIn>
-          {d.hasData && d.alerts && d.alerts.length > 0 && <OperationalAlerts alerts={d.alerts} />}
-          {d.hasData && <PharmaSuggestions periodKey={periodKey} enabled={filter.isReady} />}
-          <div className="grid gap-6 xl:grid-cols-2">
+          {d.hasData && d.alerts && d.alerts.length > 0 && <OperationalAlerts alerts={d.alerts} company={companyFilter.company} />}
+          {d.hasData && <PharmaSuggestions periodKey={periodKey} enabled={filter.isReady && companyFilter.isReady} company={companyFilter.company} />}
+          <div className="grid min-w-0 gap-6 xl:grid-cols-2">
           {(d.companyHealth ?? []).length > 0 && (
-            <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
+            <section className="min-w-0 bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
               <div className="flex justify-between items-center mb-4 border-b-2 border-border pb-3">
-                <h3 className="font-bold text-foreground text-sm tracking-wide uppercase flex items-center gap-2">
-                  <Award className="w-4 h-4 text-amber-500" />Company Health — sales {d.comparison?.label ?? "change"} + AR overdue
+                <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-500" />Company health
                 </h3>
               </div>
-              <div className="overflow-x-auto">
+              <div className="max-h-96 overflow-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -525,9 +517,9 @@ function OverviewView() {
             </section>
           )}
             {(d.collectionByBank ?? []).length > 0 && (
-              <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
+              <section className="min-w-0 bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
                 <div className="flex justify-between items-center mb-4 border-b-2 border-border pb-3">
-                  <h3 className="font-bold text-foreground text-sm tracking-wide uppercase flex items-center gap-2">
+                  <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
                     <Wallet className="w-4 h-4 text-emerald-500" />Collection by Bank
                   </h3>
                 </div>
@@ -554,18 +546,18 @@ function OverviewView() {
               </section>
             )}
           </div>
-          <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
+          <section className="min-w-0 bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
               <div className="flex items-center justify-between gap-3 border-b-2 border-border pb-4">
                 <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-foreground uppercase">
-                  <BarChart3 className="size-4 text-sky-500" />Monthly Sales Trend (MMK)
+                  <BarChart3 className="size-4 text-sky-500" />Monthly sales trend (MMK)
                 </h3>
                 <Badge variant="outline">{periodKey}</Badge>
               </div>
               <CommerceBarChart unit="MMK" data={(d.salesTrend ?? []).map((t) => ({ label: t.month, value: t.amount }))} />
           </section>
-          <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
+          <section className="min-w-0 bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
                 <div className="flex justify-between items-center mb-4 border-b-2 border-border pb-3">
-                  <h3 className="font-bold text-foreground text-sm tracking-wide uppercase flex items-center gap-2">
+                  <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
                     <DollarSign className="w-4 h-4 text-indigo-500" />Collections vs purchases
                   </h3>
                 </div>
@@ -582,16 +574,18 @@ function OverviewView() {
 function SalesView() {
   const filter = useDateFilter("pharmacy_filter:sales", { defaultPeriod: "month" });
   const periodKey = filterToPeriodKey(filter);
-  const q = usePharmacySales(periodKey, filter.isReady);
+  const companyFilter = usePharmacyCompany();
+  const q = usePharmacySales(periodKey, filter.isReady && companyFilter.isReady, companyFilter.company);
   const d = q.data;
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">Sales Analysis</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Company, product and customer sales performance.</p>
         </div>
-        <div className="workspace-filter flex flex-wrap items-center gap-2">
+        <div aria-label="Sales filters" className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+          <PharmacyCompanyFilter filter={companyFilter} />
           <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={<ScopedDeleteButton scope="sales" label="sales data" />} />
         </div>
       </div>
@@ -620,11 +614,11 @@ function SalesView() {
                 <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center"><Truck className="text-amber-500 w-4 h-4" /></div>
                 <h3 className="font-bold text-foreground">Top Companies / Principals</h3>
               </div>
-              <div className="overflow-x-auto flex-1">
+              <div className="max-h-96 overflow-auto flex-1">
                 <Table>
                   <TableHeader><TableRow className="uppercase text-[10px] font-extrabold tracking-wider"><TableHead>Company</TableHead><TableHead className="text-right">Amount (MMK)</TableHead><TableHead className="text-right">Qty</TableHead></TableRow></TableHeader>
                   <TableBody>
-                    {d.byCompany.slice(0, 10).map((r) => (
+                    {d.byCompany.map((r) => (
                       <TableRow key={r.key} className="hover:bg-muted/30 transition">
                         <TableCell className="font-bold">{r.key}</TableCell>
                         <TableCell className="text-right font-extrabold text-sky-600 dark:text-sky-400">{mmk(r.amount)}</TableCell>
@@ -687,47 +681,81 @@ function SalesView() {
 function ArView() {
   const filter = useDateFilter("pharmacy_filter:ar", { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
+  const companyFilter = usePharmacyCompany();
+  const arParams = useSearchParams();
+  const asOf = arParams.get("asOf") ?? "";
+  const setAsOf = (value: string) => {
+    const params = new URLSearchParams(window.location.search);
+    if(value) params.set("asOf",value); else params.delete("asOf");
+    params.delete("ar-page");
+    window.history.replaceState(null,"",`${window.location.pathname}?${params}`);
+  };
+  const today = new Date().toISOString().slice(0,10);
+  const selectedAsOf = asOf || today;
+  const exportReport = useExportPharmacyAr();
   const [page, setPage] = useQueryState("ar-page", parseAsInteger.withDefault(1));
   const [limit, setLimit] = useQueryState("ar-limit", parseAsInteger.withDefault(10));
   const [sort, setSort] = useQueryState("ar-sort", parseAsStringEnum(["priority", "overdue", "amount"]).withDefault("priority"));
   const [search, setSearch] = useQueryState("ar-q", parseAsString.withDefault(""));
   const dq = useDebounce(search);
-  const q = usePharmacyAr(periodKey, page, limit, dq, filter.isReady);
+  const q = usePharmacyAr(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company, selectedAsOf, sort);
   const d = q.data;
-  const rows = useMemo(() => {
-    const list = [...(d?.priority ?? [])];
-    if (sort === "overdue") list.sort((a, b) => b.overdueDays - a.overdueDays);
-    else if (sort === "amount") list.sort((a, b) => b.amount - a.amount);
-    return list;
-  }, [d, sort]);
+  const rows = d?.priority ?? [];
   const bucketColors = ["#10b981", "#0ea5e9", "#f59e0b", "#f97316", "#ef4444", "#991b1b"];
-  const donutItems = (d?.buckets ?? []).map((b, i) => [
-    `${b.bucket} days`,
-    d && d.total.amount > 0 ? Math.round((b.amount / d.total.amount) * 100) : 0,
+  const chartBuckets = [
+    ...(d?.current.amount ? [{bucket:"Current",amount:d.current.amount}] : []),
+    ...(d?.buckets ?? []),
+    ...(d?.unaged?.amount ? [{bucket:"Due date unknown",amount:d.unaged.amount}] : []),
+  ];
+  const donutItems = chartBuckets.map((b, i) => [
+    /^[0-9]/.test(b.bucket) ? `${b.bucket} days` : b.bucket,
+    d && d.total.amount != null && d.total.amount > 0 ? Math.round((b.amount / d.total.amount) * 100) : 0,
     b.amount,
     bucketColors[i % bucketColors.length],
   ] as [string, number, number, string]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">AR Aging</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Open receivables and collection priority for the selected invoice period.</p>
-        </div>
-        <div className="workspace-filter flex flex-wrap items-center gap-2">
-          <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={<ScopedDeleteButton scope="receivable" label="receivables" />} />
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+      <div className="min-w-0 xl:max-w-sm">
+        <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">AR Aging</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Outstanding invoices and collection priority as of the selected date.</p>
+      </div>
+      <div aria-label="AR filters" className="w-full min-w-0 xl:w-auto xl:shrink-0">
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[160px_150px_200px_auto]">
+          <div className="min-w-0 space-y-2">
+            <PharmacyCompanyFilter filter={companyFilter} className="w-full" />
+          </div>
+          <label className="min-w-0 space-y-2 text-xs font-medium text-muted-foreground">
+            <span className="block">As of Date</span>
+            <Input aria-label="As of Date" type="date" value={selectedAsOf} max={today} onChange={e=>setAsOf(e.target.value)} className="h-10 w-full bg-card text-sm font-medium text-foreground shadow-none" />
+          </label>
+          <div className="min-w-0 space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">Invoice dates</p>
+            <PeriodFilterBar filter={filter} fullWidth isLoading={q.isFetching && !q.isPending} />
+          </div>
+          <div className="flex sm:justify-self-end">
+            <ScopedDeleteButton scope="receivable" label="receivables" allCompanies />
+          </div>
         </div>
       </div>
+      </div>
+      <p className="text-xs leading-5 text-muted-foreground">As of Date and invoice dates are independent. Choose Overall to include older invoices. Reporting dates: UTC.</p>
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="AR aging load မရပါ။" onRetry={() => q.refetch()} />}
-      {d && (
+      {d?.available === false && <Alert>
+        <AlertTriangle className="h-4 w-4" />
+        <AlertTitle>Balance history unavailable for {d.asOf}</AlertTitle>
+        <AlertDescription>{d.reason} {d.unavailableCount} invoice(s) need review. Totals and export are withheld until the missing history is supplied.</AlertDescription>
+      </Alert>}
+      {d && d.available !== false && (
         <>
           <FadeIn className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-            <FinanceKpiCard label="Total AR" value={mmk(d.total.amount)} unit={`${d.total.count} open`} detail="All unpaid receivables" status="Tracked" icon={Wallet} accentClass="border-l-sky-500" />
-            <FinanceKpiCard label="Overdue" value={mmk(d.buckets.reduce((s, b) => b.bucket !== "0-7" ? s + b.amount : s, 0))} detail="Prioritise collection activity" status="Review" icon={AlertTriangle} accentClass="border-l-red-500" />
-            <FinanceKpiCard label="Current" value={mmk(d.current.amount)} unit={`${d.current.count} invoices`} detail="Within normal credit terms" status="Healthy" icon={TrendingUp} accentClass="border-l-emerald-500" />
+            <FinanceKpiCard label="Total AR" value={mmk(d.total.amount ?? 0)} unit={`${d.total.count} open`} detail={`As of ${d.asOf ?? selectedAsOf}`} status="Tracked" icon={Wallet} accentClass="border-l-sky-500" />
+            <FinanceKpiCard label="Overdue" value={mmk(d.overdue?.amount ?? d.buckets.reduce((s,b)=>s+b.amount,0))} detail="Prioritise collection activity" status="Review" icon={AlertTriangle} accentClass="border-l-red-500" />
+            <FinanceKpiCard label="Current" value={mmk(d.current.amount ?? 0)} unit={`${d.current.count} invoices`} detail="Within normal credit terms" status="Healthy" icon={TrendingUp} accentClass="border-l-emerald-500" />
             <FinanceKpiCard label="90+ Days" value={mmk(d.buckets.find((b) => b.bucket === "90+")?.amount ?? 0)} detail="Highest aging exposure" status="Monitor" icon={Users} accentClass="border-l-amber-500" />
           </FadeIn>
+          {(d.unaged?.count ?? 0)>0 && <Alert><AlertTriangle className="h-4 w-4" /><AlertTitle>Due dates need review</AlertTitle><AlertDescription>{d.unaged?.count} invoice(s), {mmk(d.unaged?.amount ?? 0)} MMK, are included in Total AR but cannot be assigned to an aging bucket.</AlertDescription></Alert>}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
               <div className="flex items-center gap-3 mb-4 border-b-2 border-border pb-3">
@@ -760,9 +788,12 @@ function ArView() {
               <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center"><Users className="text-red-500 w-4 h-4" /></div>
             <div>
               <h3 className="font-bold text-foreground">Collection Priority</h3>
-              <p className="text-xs text-muted-foreground">overdue days × amount score</p>
+              <p className="text-xs text-muted-foreground">Oldest overdue invoices first, then outstanding amount</p>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" disabled={exportReport.isPending || q.isFetching} onClick={()=>exportReport.mutate({period:periodKey,company:companyFilter.company,asOf:selectedAsOf,search:dq,sort})}>
+                <FileSpreadsheet className="h-4 w-4" />{exportReport.isPending ? "Exporting…" : "Export Excel"}
+              </Button>
               <Input
                 placeholder="Search customer / invoice…"
                 value={search}
@@ -793,6 +824,10 @@ function ArView() {
                     key: "customer", header: "Customer", width: "minmax(180px, 1fr)",
                     cell: (r) => <span className="font-bold truncate" title={r.customerName ?? ""}>{r.customerName}</span>,
                   },
+                  {key:"company",header:"Company",width:"180px",cell:r=><span className="truncate" title={r.companyName ?? ""}>{companyLabel(r.companyName ?? "unknown")}</span>},
+                  {key:"invoiceDate",header:"Invoice Date",width:"120px",cell:r=><span>{r.invoiceDate?.slice(0,10) ?? "—"}</span>},
+                  {key:"region",header:"Region",width:"150px",cell:r=><span className="truncate">{r.region ?? "—"}</span>},
+                  {key:"term",header:"Credit Term",width:"100px",cell:r=><span>{r.creditTerms != null ? `${r.creditTerms} days` : "—"}</span>},
                   { key: "invoice", header: "Invoice", width: "130px", cell: (r) => <span className="font-mono text-xs">{r.invoiceNo}</span> },
                   {
                     key: "amount", header: "Amount (MMK)", width: "150px", align: "right",
@@ -800,11 +835,11 @@ function ArView() {
                   },
                   {
                     key: "overdue", header: "Overdue", width: "100px", align: "right",
-                    cell: (r) => <Badge variant={r.overdueDays > 30 ? "destructive" : "secondary"}>{r.overdueDays}d</Badge>,
+                    cell: (r) => <Badge variant={(r.overdueDays ?? 0) > 30 ? "destructive" : "secondary"}>{r.overdueDays == null ? "Unknown" : `${r.overdueDays}d`}</Badge>,
                   },
                   {
                     key: "due", header: "Due Date", width: "120px",
-                    cell: (r) => <span className="text-muted-foreground">{r.dueDate ? new Date(r.dueDate).toLocaleDateString() : "—"}</span>,
+                    cell: (r) => <span className="text-muted-foreground">{r.dueDate ? r.dueDate.slice(0,10) : "—"}</span>,
                   },
                 ]}
               />
@@ -832,6 +867,7 @@ function ArView() {
 function InventoryView() {
   const filter = useDateFilter("pharmacy_filter:inventory", { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
+  const companyFilter = usePharmacyCompany();
   const [tab, setTab] = useQueryState(
     "inv-tab",
     parseAsStringEnum(["reorder", "belowMin", "stockout", "overstock", "slowMoving", "expiring"]).withDefault("reorder"),
@@ -841,7 +877,7 @@ function InventoryView() {
   const [sort, setSort] = useQueryState("inv-sort", parseAsStringEnum(["cover", "value", "qty"]).withDefault("cover"));
   const [search, setSearch] = useQueryState("inv-q", parseAsString.withDefault(""));
   const dq = useDebounce(search);
-  const q = usePharmacyInventory(periodKey, page, limit, dq, tab, sort, filter.isReady);
+  const q = usePharmacyInventory(periodKey, page, limit, dq, tab, sort, filter.isReady && companyFilter.isReady, companyFilter.company);
   const isExpiryTab = tab === "expiring";
   const rows = useMemo(() => {
     if (isExpiryTab) return [];
@@ -863,13 +899,14 @@ function InventoryView() {
   } as const;
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">Inventory Control</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Stock position, sales velocity and expiry exposure as of the selected period.</p>
         </div>
-        <div className="workspace-filter flex flex-wrap items-center gap-2">
-          <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={<ScopedDeleteButton scope="stock" label="inventory data" />} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <PharmacyCompanyFilter filter={companyFilter} />
+          <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={!companyFilter.company ? <ScopedDeleteButton scope="stock" label="inventory data" /> : undefined} />
         </div>
       </div>
       {q.isPending && <Loading />}
@@ -1023,13 +1060,14 @@ function InventoryView() {
 function PayablesView() {
   const filter = useDateFilter("pharmacy_filter:payables", { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
+  const companyFilter = usePharmacyCompany();
   const [page, setPage] = useQueryState("ap-page", parseAsInteger.withDefault(1));
   const [limit, setLimit] = useQueryState("ap-limit", parseAsInteger.withDefault(10));
   const [supplierPage, setSupplierPage] = useQueryState("ap-supplier-page", parseAsInteger.withDefault(1));
   const [supplierLimit, setSupplierLimit] = useQueryState("ap-supplier-limit", parseAsInteger.withDefault(10));
   const [search, setSearch] = useQueryState("ap-q", parseAsString.withDefault(""));
   const dq = useDebounce(search);
-  const q = usePharmacyPayables(periodKey, page, limit, dq, filter.isReady);
+  const q = usePharmacyPayables(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company);
   const d = q.data;
   const suppliers = d?.bySupplier ?? [];
   const supplierTotalPages = Math.max(1, Math.ceil(suppliers.length / supplierLimit));
@@ -1037,13 +1075,14 @@ function PayablesView() {
   const pagedSuppliers = suppliers.slice((safeSupplierPage - 1) * supplierLimit, safeSupplierPage * supplierLimit);
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">Supplier Payables</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Open supplier invoices and payment priority for the selected invoice period.</p>
         </div>
-        <div className="workspace-filter flex flex-wrap items-center gap-2">
-          <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={<ScopedDeleteButton scope="purchase" label="purchase data" />} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <PharmacyCompanyFilter filter={companyFilter} />
+          <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={!companyFilter.company ? <ScopedDeleteButton scope="purchase" label="purchase data" /> : undefined} />
         </div>
       </div>
       {q.isPending && <Loading />}
@@ -1512,7 +1551,8 @@ function ImportView() {
 function TeamView() {
   const filter = useDateFilter("pharmacy_filter:team", { defaultPeriod: "month" });
   const periodKey = filterToPeriodKey(filter);
-  const q = usePharmacyTeam(periodKey, filter.isReady);
+  const companyFilter = usePharmacyCompany();
+  const q = usePharmacyTeam(periodKey, filter.isReady && companyFilter.isReady, companyFilter.company);
   const d = q.data;
   const teamTotals = useMemo(() => {
     const rows = d?.bySalesperson ?? [];
@@ -1525,16 +1565,17 @@ function TeamView() {
   }, [d?.bySalesperson]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">Team KPI</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Salesperson collection + AR + area sales ({periodKey})။</p>
         </div>
-        <div className="workspace-filter flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <PharmacyCompanyFilter filter={companyFilter} />
           <PeriodFilterBar
             filter={filter}
             isLoading={q.isFetching && !q.isPending}
-            action={<ScopedDeleteButton scope="sales" label="team sales data" />}
+            action={!companyFilter.company ? <ScopedDeleteButton scope="sales" label="team sales data" /> : undefined}
           />
         </div>
       </div>

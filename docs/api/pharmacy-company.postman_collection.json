@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "Pharmacy company filter",
+    "description": "Use an authenticated application session cookie in Postman’s cookie jar. All requests are read-only. The recommendations request may use the configured AI service; the other requests use only the application database. See pharmacy-company-filter.md for grouping and target availability.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "year",
+      "value": "2026"
+    },
+    {
+      "key": "month",
+      "value": "8"
+    },
+    {
+      "key": "company",
+      "value": "zifam"
+    }
+  ],
+  "item": [
+    {
+      "name": "Company options",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/pharmacy/companies"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Authenticated request succeeds\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "All-company overview",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/pharmacy/overview?period=month&year={{year}}&month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Authenticated request succeeds\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Company overview",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/pharmacy/overview?period=month&year={{year}}&month={{month}}&company={{company}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Authenticated request succeeds\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Company sales",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/pharmacy/sales-analysis?period=month&year={{year}}&month={{month}}&company={{company}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Authenticated request succeeds\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Company suggestions",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/pharmacy/recommendations?period=month&year={{year}}&month={{month}}&company={{company}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Authenticated request succeeds\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

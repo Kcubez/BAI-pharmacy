@@ -21,13 +21,13 @@ it.skipIf(process.env.MEASURE_INVENTORY !== "1")("executes real inventory querie
         ('5','E','E',5,1,5,'fixture',NULL,2026,9),
         ('6','X','X',0,1,0,'other-owner',NULL,2026,9),
         ('7','Y','Y',0,1,0,'fixture','2026-01-01'::timestamp,2026,9)
-    ), pharma_product(item_code,item_name,min_qty,max_qty,principal,user_id,deleted_at) AS (
+    ), pharma_product_fixture(item_code,item_name,min_qty,max_qty,principal,user_id,deleted_at) AS (
       VALUES ('B','B',5::float8,20::float8,NULL::text,'fixture',NULL::timestamp)
-    ), sales_line(item_code,item_name,sale_qty,sale_date,user_id,deleted_at) AS (
+    ), pharma_product AS (SELECT *, item_code AS id FROM pharma_product_fixture), sales_line_fixture(item_code,item_name,sale_qty,sale_date,user_id,deleted_at) AS (
       VALUES ('C','C',90::float8,'2026-09-30'::timestamp,'fixture',NULL::timestamp),
         ('D','D',90,'2026-07-04'::timestamp,'fixture',NULL),
         (NULL,'E',90,'2026-09-30'::timestamp,'fixture',NULL)
-    ), expiry_lot(id,item_code,item_name,exp_date,balance,user_id,deleted_at) AS (
+    ), sales_line AS (SELECT *, 'ISTOCK'::text AS channel, NULL::text AS principal, NULL::text AS product_id FROM sales_line_fixture), expiry_lot(id,item_code,item_name,exp_date,balance,user_id,deleted_at) AS (
       SELECT NULL::text,NULL::text,NULL::text,NULL::timestamp,NULL::float8,NULL::text,NULL::timestamp WHERE false
     ), store_in_lot(id,item_name,exp_date,qty_on_hand,batch_no,supplier_name,user_id,deleted_at) AS (
       SELECT NULL::text,NULL::text,NULL::timestamp,NULL::float8,NULL::text,NULL::text,NULL::text,NULL::timestamp WHERE false

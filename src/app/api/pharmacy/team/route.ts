@@ -1,3 +1,4 @@
+import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
 import { auth } from "@/lib/auth";
 import { pharmacyTeamCollected, pharmacyTeamOutstanding, pharmacyTeamAreas } from "@/generated/prisma/sql";
 import { prisma } from "@/lib/prisma";
@@ -12,15 +13,18 @@ export async function GET(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
+  const companyResult = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
+  if (!companyResult.success) return NextResponse.json({ message: "Invalid company" }, { status: 400 });
+  const company = companyResult.data;
   const resolved = parsePeriodParams(req.nextUrl.searchParams);
   const { start, end } = resolvePeriodRange(resolved);
-  const cacheKey = `team:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `team-company-v1:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const now = new Date();
     const [paid, open, areaSales] = await Promise.all([
-      prisma.$queryRawTyped(pharmacyTeamCollected(session.user.id, start, end)),
-      prisma.$queryRawTyped(pharmacyTeamOutstanding(now, session.user.id, OPEN_AR_STATUSES)),
-      prisma.$queryRawTyped(pharmacyTeamAreas(session.user.id, start, end)),
+      prisma.$queryRawTyped(pharmacyTeamCollected(session.user.id, start, end, company)),
+      prisma.$queryRawTyped(pharmacyTeamOutstanding(now, session.user.id, OPEN_AR_STATUSES, company)),
+      prisma.$queryRawTyped(pharmacyTeamAreas(session.user.id, start, end, company)),
     ]);
 
     const byPerson = new Map<string, { collected: number; paidCount: number; outstanding: number; overdue: number; openCount: number }>();

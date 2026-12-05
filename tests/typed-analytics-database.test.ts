@@ -18,7 +18,7 @@ it.skipIf(process.env.MEASURE_INVENTORY !== "1")("executes TypedSQL through the 
     expect(owner.rows.length).toBe(1);
     const userId: string = owner.rows[0].user_id;
     const start = new Date("1900-01-01"), end = new Date("2099-01-01"), now = new Date();
-    const report = await db.$queryRawTyped(pharmacySalesAnalysis(userId, start, end, 10));
+    const report = await db.$queryRawTyped(pharmacySalesAnalysis(userId, start, end, 10, ""));
     const total = report.find(row => row.kind === "total");
     const expected = await db.salesLine.aggregate({ where: { userId, deletedAt: null, saleDate: { gte: start, lt: end } }, _sum: { amount: true, saleQty: true }, _count: true });
     expect(Number(total?.amount)).toBeCloseTo(expected._sum.amount ?? 0, 6);
@@ -26,7 +26,7 @@ it.skipIf(process.env.MEASURE_INVENTORY !== "1")("executes TypedSQL through the 
     expect(Number(total?.lines)).toBe(expected._count);
     expect(typeof total?.lines).toBe("bigint");
     const started = performance.now();
-    const overview = (await db.$queryRawTyped(pharmacyOverviewTotals(userId, start, end, now, new Date(now.getTime()+90*86400000))))[0];
+    const overview = (await db.$queryRawTyped(pharmacyOverviewTotals(userId, start, end, now, new Date(now.getTime()+90*86400000), "")))[0];
     console.log(`Consolidated overview totals round trip: ${Math.round(performance.now()-started)}ms`);
     expect(overview.sales).toBeCloseTo(expected._sum.amount ?? 0, 6);
     expect(overview.salesLines).toBe(expected._count);
@@ -38,20 +38,20 @@ it.skipIf(process.env.MEASURE_INVENTORY !== "1")("executes TypedSQL through the 
     const purchaseRows = await db.purchaseInvoice.findMany({ where: { userId, deletedAt: null, invoiceDate: { gte: start, lt: end } }, select: { netAmount: true, amount: true } });
     expect(overview.purchased).toBeCloseTo(purchaseRows.reduce((sum,row) => sum+(row.netAmount ?? row.amount ?? 0),0), 6);
     expect(overview.purchaseInvoices).toBe(purchases._count);
-    const empty = await db.$queryRawTyped(pharmacySalesAnalysis("__nonexistent_analytics_owner__", start, end, 10));
+    const empty = await db.$queryRawTyped(pharmacySalesAnalysis("__nonexistent_analytics_owner__", start, end, 10, ""));
     expect(empty).toHaveLength(1);
     expect(empty[0]).toMatchObject({ kind: "total", amount: 0, qty: 0, lines: BigInt(0) });
     await Promise.all([
-      db.$queryRawTyped(pharmacyTeamCollected(userId, start, end)),
-      db.$queryRawTyped(pharmacyTeamOutstanding(now, userId, OPEN_AR_STATUSES)),
-      db.$queryRawTyped(pharmacyTeamAreas(userId, start, end)),
+      db.$queryRawTyped(pharmacyTeamCollected(userId, start, end, "")),
+      db.$queryRawTyped(pharmacyTeamOutstanding(now, userId, OPEN_AR_STATUSES, "")),
+      db.$queryRawTyped(pharmacyTeamAreas(userId, start, end, "")),
       db.$queryRawTyped(pharmacyLatestStockValues(userId)),
       db.$queryRawTyped(pharmacyStockoutCount(userId, now.getUTCFullYear(), now.getUTCMonth()+1)),
-      db.$queryRawTyped(pharmacyOpenArSummary(now, userId, OPEN_AR_STATUSES)),
-      db.$queryRawTyped(pharmacyOpenApSummary(now, userId, OPEN_AP_STATUSES)),
-      db.$queryRawTyped(pharmacyMonthlyCollections(userId, start)),
-      db.$queryRawTyped(pharmacyMonthlyPurchases(userId, start)),
-      db.$queryRawTyped(pharmacyMonthlySales(userId, start, end)),
+      db.$queryRawTyped(pharmacyOpenArSummary(now, userId, OPEN_AR_STATUSES, false, "")),
+      db.$queryRawTyped(pharmacyOpenApSummary(now, userId, OPEN_AP_STATUSES, start, end, false, "")),
+      db.$queryRawTyped(pharmacyMonthlyCollections(userId, start, end, "")),
+      db.$queryRawTyped(pharmacyMonthlyPurchases(userId, start, end, "")),
+      db.$queryRawTyped(pharmacyMonthlySales(userId, start, end, "")),
     ]);
   } finally {
     await db.$disconnect();

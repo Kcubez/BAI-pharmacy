@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   }
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-  const { data, hit } = await cached("pharmacy", session.user.id, `recommendations-v5:${req.nextUrl.searchParams.toString()}`, 60, async () => {
+  const { data, hit } = await cached("pharmacy", session.user.id, `recommendations-v7:${req.nextUrl.searchParams.toString()}`, 60, async () => {
   const heuristic: PharmaRecommendation[] = (overview.alerts ?? []).map(alert => ({
     title: alert.title, detail: alert.detail, link: alert.action?.href ?? "/pharmacy",
     priority: alert.tone === "red" ? "high" : alert.tone === "amber" ? "medium" : "low",
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     if (settings?.geminiApiKey) {
       const genAI = new GoogleGenAI({ apiKey: settings.geminiApiKey });
       const prompt = `You are a pharmaceutical distribution business analyst. Reply ONLY with a JSON array of up to 5 items: [{"title": string (Myanmar), "detail": string (Myanmar), "link": one of /pharmacy /pharmacy/sales /pharmacy/ar /pharmacy/inventory /pharmacy/payables /pharmacy/import, "priority": "high"|"medium"|"low"}].
-Use only these selected-period facts. Do not infer current balances or missing payment history. AR balance cutoff: ${overview.ar.asOf}. AP is currently open invoices issued in the selected period, matching Supplier Payables.
+Company scope: ${overview.company || "all companies"}. Use only these selected-company, selected-period facts. Do not infer current balances or missing payment history. AR balance cutoff: ${overview.ar.asOf}. AP is currently open invoices issued in the selected period, matching Supplier Payables.
 Sales: ${overview.sales.total}; collection: ${overview.collection.total}; purchases: ${overview.purchases.total}.
 AR: ${overview.ar.available ? overview.ar.outstanding : "historical balance unavailable"}; AP: ${overview.ap.available ? overview.ap.outstanding : "historical balance unavailable"}.
 Verified signals: ${JSON.stringify(heuristic)}.`;

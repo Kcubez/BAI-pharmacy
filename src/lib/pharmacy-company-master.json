@@ -1,0 +1,20 @@
+[
+  { "key": "nnmm", "label": "Ni Ni Myo Myo", "aliases": ["Ni Ni Myo Myo", "NNMM", "Glanmark", "Hetero", "Himalaya", "IPCA"] },
+  { "key": "alvor", "label": "Alvor", "aliases": ["Alvor", "Alvor Healthcare"] },
+  { "key": "ashro", "label": "Ashro", "aliases": ["Ashro"] },
+  { "key": "biosys", "label": "Biosys", "aliases": ["Biosys"] },
+  { "key": "hero", "label": "Hero", "aliases": ["Hero", "Dr Reddy", "Dr.Reddy", "Dr.Reddy's", "USV", "Wockhardt"] },
+  { "key": "kcl", "label": "KCL", "aliases": ["KCL", "Emcure", "Icon", "Icon(Sun)"] },
+  { "key": "giant wave", "label": "Giant Wave", "aliases": ["Giant Wave"] },
+  { "key": "htat thiha paing", "label": "Htat Thiha Paing", "aliases": ["Htat Thiha Paing", "HTHP"] },
+  { "key": "knowledge house", "label": "Knowledge House", "aliases": ["Knowledge House"] },
+  { "key": "lucky day", "label": "Lucky Day", "aliases": ["Lucky Day", "Luckyday"] },
+  { "key": "maharloka", "label": "Maharloka", "aliases": ["Maharloka"] },
+  { "key": "medizone", "label": "Medizone", "aliases": ["Medizone", "Medi Zone", "Surgeway"] },
+  { "key": "mega", "label": "Mega", "aliases": ["Mega", "MegaAD", "MegaBC", "MegaSun"] },
+  { "key": "rcp", "label": "RCP", "aliases": ["RCP", "Royal Care Plus"] },
+  { "key": "roasis", "label": "Roasis", "aliases": ["Roasis"] },
+  { "key": "zifam", "label": "Zifam", "aliases": ["Zifam", "NOVA"] },
+  { "key": "zizawa", "label": "Zizawa", "aliases": ["Zizawa"] },
+  { "key": "abc", "label": "ABC", "aliases": ["ABC"] }
+]

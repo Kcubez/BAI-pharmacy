@@ -44,3 +44,21 @@ describe("date-filter navigation", () => {
     expect(url.searchParams.get("inv-page")).toBe("2");
   });
 });
+
+it("repairs impossible or reversed custom dates and preserves the company", () => {
+  navigation.params = new URLSearchParams("period=custom&from=2026-02-30&to=2026-02-10&company=zifam");
+  const {result} = renderHook(()=>useDateFilter("overview"));
+  expect(result.current.customFrom).not.toBe("2026-02-30");
+  const url = new URL(navigation.router.replace.mock.calls[0][0],"http://localhost");
+  expect(url.searchParams.get("company")).toBe("zifam");
+});
+
+it("invoice range changes preserve the independently selected as-of date", async()=>{
+ navigation.params=new URLSearchParams("period=overall&asOf=2026-08-15&company=zifam&ar-page=3");
+ const {result}=renderHook(()=>useDateFilter("ar"));
+ await waitFor(()=>expect(result.current.isReady).toBe(true));
+ result.current.updatePeriod({period:"custom",customFrom:"2026-08-01",customTo:"2026-08-31"});
+ const url=new URL(navigation.router.replace.mock.calls.at(-1)![0],"http://localhost");
+ expect(url.searchParams.get("asOf")).toBe("2026-08-15");
+ expect(url.searchParams.get("company")).toBe("zifam");expect(url.searchParams.get("ar-page")).toBe("3");
+});

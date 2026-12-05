@@ -1,3 +1,4 @@
+import { companyWhere, salesCompanySql, storeInCompanySql } from "@/lib/pharmacy-company-sql";
 import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { pharmacyInventorySummary } from "@/generated/prisma/sql";
@@ -8,9 +9,10 @@ export const inventoryOptions = z.object({
 });
 
 export function inventoryQueries(input: z.infer<typeof inventoryOptions> & {
-  userId: string; asOf: Date; since: Date; until: Date; page: number; limit: number; search: string;
+  company?: string; userId: string; asOf: Date; since: Date; until: Date; page: number; limit: number; search: string;
 }) {
   const { userId, asOf, since, until, tab, sort, page, limit } = input;
+  const company = input.company ?? "";
   const days = Math.max(1, Math.round((until.getTime() - since.getTime()) / 86400000));
   const search = `%${input.search.replace(/[\\%_]/g, "\\$&")}%`;
   const ctes = Prisma.sql`WITH snapshots AS (
@@ -23,8 +25,8 @@ export function inventoryQueries(input: z.infer<typeof inventoryOptions> & {
         ORDER BY year DESC,month DESC LIMIT 1
       )
   ), sales AS MATERIALIZED (
-    SELECT item_code,lower(trim(item_name)) AS name,sale_qty,sale_date FROM sales_line
-    WHERE user_id=${userId} AND deleted_at IS NULL AND sale_date>=${since} AND sale_date<${until}
+    SELECT item_code,lower(trim(item_name)) AS name,sale_qty,sale_date FROM sales_line s
+    WHERE user_id=${userId} AND deleted_at IS NULL AND sale_date>=${since} AND sale_date<${until} ${companyWhere(salesCompanySql(), company)}
   ), codes AS (
     SELECT item_code,COALESCE(sum(sale_qty),0) AS sold,max(sale_date) AS last_sale
     FROM sales WHERE item_code IS NOT NULL AND item_code<>'' GROUP BY item_code
@@ -38,6 +40,7 @@ export function inventoryQueries(input: z.infer<typeof inventoryOptions> & {
       COALESCE(c.sold,n.sold,0) AS sold
     FROM snapshots s LEFT JOIN pharma_product p ON p.item_code=s.item_code AND p.user_id=${userId} AND p.deleted_at IS NULL
     LEFT JOIN codes c ON c.item_code=s.item_code LEFT JOIN names n ON n.name=lower(trim(s.item_name))
+    WHERE TRUE ${companyWhere(Prisma.sql`p.principal`, company)}
   ), covers AS (
     SELECT *,CASE WHEN daily>0 THEN qty/daily WHEN qty>0 THEN 9999 ELSE 0 END AS cover FROM base
   ), flags AS (
@@ -51,14 +54,14 @@ export function inventoryQueries(input: z.infer<typeof inventoryOptions> & {
     SELECT 'lot:'||e.id AS id,e.item_code,COALESCE(e.item_name,p.item_name) AS item_name,e.exp_date,e.balance,
       'lot' AS source,NULL::text AS batch_no,NULL::text AS supplier_name
     FROM expiry_lot e LEFT JOIN pharma_product p ON p.item_code=e.item_code AND p.user_id=${userId} AND p.deleted_at IS NULL
-    WHERE e.user_id=${userId} AND e.deleted_at IS NULL AND e.exp_date<${new Date(asOf.getTime()+180*86400000)}
+    WHERE e.user_id=${userId} AND e.deleted_at IS NULL AND e.exp_date<${new Date(asOf.getTime()+180*86400000)} ${companyWhere(Prisma.sql`p.principal`, company)}
     UNION ALL
-    SELECT 'storein:'||id,'',item_name,exp_date,qty_on_hand,'storein',batch_no,supplier_name
-    FROM store_in_lot WHERE user_id=${userId} AND deleted_at IS NULL AND exp_date<${new Date(asOf.getTime()+180*86400000)}
+    SELECT 'storein:'||l.id,'',l.item_name,l.exp_date,l.qty_on_hand,'storein',l.batch_no,l.supplier_name
+    FROM store_in_lot l WHERE l.user_id=${userId} AND l.deleted_at IS NULL AND l.exp_date<${new Date(asOf.getTime()+180*86400000)} ${companyWhere(storeInCompanySql(), company)}
   ), expiry_days AS (
     SELECT *,floor(extract(epoch FROM (exp_date-${asOf}::timestamp))/86400)::integer AS days FROM expiry
   )`;
-  const summary = pharmacyInventorySummary(userId, asOf.getUTCFullYear(), asOf.getUTCMonth()+1, since, until, days, new Date(asOf.getTime()-60*86400000), new Date(asOf.getTime()+180*86400000), asOf);
+  const summary = pharmacyInventorySummary(userId, asOf.getUTCFullYear(), asOf.getUTCMonth()+1, since, until, days, new Date(asOf.getTime()-60*86400000), new Date(asOf.getTime()+180*86400000), asOf, company);
   const predicates = { reorder: Prisma.sql`reorder`,belowMin: Prisma.sql`flag='low'`,stockout: Prisma.sql`flag='stockout'`,
     overstock: Prisma.sql`flag='overstock'`,slowMoving: Prisma.sql`flag='slow'`,expiring: Prisma.sql`TRUE` };
   const expiry = tab==='expiring';

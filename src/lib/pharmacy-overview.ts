@@ -1,13 +1,12 @@
 import { RequestTiming } from "@/lib/request-timing";
+import { pharmacyCompanySchema, companyLabel } from "@/lib/pharmacy-company";
 import { comparisonRange, growthPercent, collectionPurchaseDifference } from "@/lib/pharmacy-calculations";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { notDeleted } from "@/lib/soft-delete";
-import { ownedByUserOrAdmin } from "@/lib/tenant-scope";
 import { elapsedRatio, parsePeriodParams, resolvePeriodRange, targetAnchor } from "@/lib/period-range";
 import type { ResolvedPeriod } from "@/lib/period-range";
 import { OPEN_AP_STATUSES, OPEN_AR_STATUSES } from "@/lib/constants";
-import { pharmacyOverviewTotals, pharmacyOpenArSummary, pharmacyOpenApSummary, pharmacyMonthlyCollections, pharmacyMonthlyPurchases, pharmacyMonthlySales } from "@/generated/prisma/sql";
+import { pharmacyOverviewTotals, pharmacyOpenArSummary, pharmacyOpenApSummary, pharmacyMonthlyCollections, pharmacyMonthlyPurchases, pharmacyMonthlySales, pharmacyCompanySales } from "@/generated/prisma/sql";
 import { z } from "zod";
 
 const bankRowsSchema = z.array(z.object({ bank: z.string().nullable(), amount: z.number(), invoices: z.number() }));
@@ -85,14 +84,16 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
   const session = await timing.measure("auth", () => auth.api.getSession({ headers: req.headers }));
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
-  const cacheKey = `overview-v7:${req.nextUrl.searchParams.toString()}`;
+  const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
+  if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
+  const company = parsedCompany.data;
+  const cacheKey = `overview-v10:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await timing.measure("data", () => cached("pharmacy", session.user.id, cacheKey, 60, async () => timing.measure("db", async () => {
     const resolved = parsePeriodParams(req.nextUrl.searchParams);
     const { start, end } = resolvePeriodRange(resolved);
     const showPacing = paced(resolved);
     const ratio = resolved.period === "month" || resolved.period === "year" ? elapsedRatio(start, end) : 1;
     const anchor = pharmacyAnchor(resolved);
-    const userWhere = ownedByUserOrAdmin(session);
 
     const now = new Date();
     const historical = end.getTime() <= now.getTime();
@@ -108,28 +109,20 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     const cfUntil = resolved.period === "overall" ? now : end;
     // All independent reads start together; compact totals replace six reads.
     const [totalsRows, target, salesCur, salesPrev, arOpenRows, apOpenRows, cfCollectedRaw, cfPurchasedRaw, salesTrendRaw, arSources] = await Promise.all([
-      prisma.$queryRawTyped(pharmacyOverviewTotals(session.user.id, start, end, new Date(balanceCutoff.getTime() - (historical ? 1 : 0)), new Date(balanceCutoff.getTime() + 90 * DAY_MS))),
-      prisma.periodTarget.findFirst({
+      prisma.$queryRawTyped(pharmacyOverviewTotals(session.user.id, start, end, new Date(balanceCutoff.getTime() - (historical ? 1 : 0)), new Date(balanceCutoff.getTime() + 90 * DAY_MS), company)),
+      company ? Promise.resolve(null) : prisma.periodTarget.findFirst({
         where: { userId: session.user.id, ...anchor },
       }),
-      prisma.salesLine.groupBy({
-        by: ["principal"],
-        where: { ...userWhere, ...notDeleted, saleDate: { gte: comparison.currentStart, lt: comparison.currentEnd } },
-        _sum: { amount: true },
-      }),
-      prisma.salesLine.groupBy({
-        by: ["principal"],
-        where: { ...userWhere, ...notDeleted, saleDate: { gte: comparison.previousStart, lt: comparison.previousEnd } },
-        _sum: { amount: true },
-      }),
-      prisma.$queryRawTyped(pharmacyOpenArSummary(balanceCutoff, session.user.id, OPEN_AR_STATUSES, historical)),
-      prisma.$queryRawTyped(pharmacyOpenApSummary(now, session.user.id, OPEN_AP_STATUSES, start, end, resolved.period === "overall")),
-      prisma.$queryRawTyped(pharmacyMonthlyCollections(session.user.id, cfFrom, cfUntil)),
-      prisma.$queryRawTyped(pharmacyMonthlyPurchases(session.user.id, cfFrom, cfUntil)),
-      prisma.$queryRawTyped(pharmacyMonthlySales(session.user.id, start, end)),
-      prisma.receivable.groupBy({
+      prisma.$queryRawTyped(pharmacyCompanySales(session.user.id, comparison.currentStart, comparison.currentEnd, company)),
+      prisma.$queryRawTyped(pharmacyCompanySales(session.user.id, comparison.previousStart, comparison.previousEnd, company)),
+      prisma.$queryRawTyped(pharmacyOpenArSummary(balanceCutoff, session.user.id, OPEN_AR_STATUSES, historical, company)),
+      prisma.$queryRawTyped(pharmacyOpenApSummary(now, session.user.id, OPEN_AP_STATUSES, start, end, resolved.period === "overall", company)),
+      prisma.$queryRawTyped(pharmacyMonthlyCollections(session.user.id, cfFrom, cfUntil, company)),
+      prisma.$queryRawTyped(pharmacyMonthlyPurchases(session.user.id, cfFrom, cfUntil, company)),
+      prisma.$queryRawTyped(pharmacyMonthlySales(session.user.id, start, end, company)),
+      company ? Promise.resolve([]) : prisma.receivable.groupBy({
         by: ["sourceSheet", "sourceFileName"],
-        where: { userId: session.user.id, ...notDeleted },
+        where: { userId: session.user.id, deletedAt: null },
         _max: { invoiceDate: true },
       }),
     ]);
@@ -159,23 +152,23 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
 
     const salesByCo = new Map<string, number>();
     for (const l of salesCur) {
-      const k = (l.principal ?? "Unknown").trim() || "Unknown";
-      salesByCo.set(k, (salesByCo.get(k) ?? 0) + (l._sum.amount ?? 0));
+      const k = l.company ?? "unknown";
+      salesByCo.set(k, (salesByCo.get(k) ?? 0) + Number(l.total ?? 0));
     }
     const prevByCo = new Map<string, number>();
     for (const l of salesPrev) {
-      const k = (l.principal ?? "Unknown").trim() || "Unknown";
-      prevByCo.set(k, (prevByCo.get(k) ?? 0) + (l._sum.amount ?? 0));
+      const k = l.company ?? "unknown";
+      prevByCo.set(k, (prevByCo.get(k) ?? 0) + Number(l.total ?? 0));
     }
-    const arOverdueByCo = new Map(arOpenRows.map((row) => [row.company, Number(row.overdue)]));
-    const companyHealth = [...salesByCo.entries()]
-      .map(([company, total]) => {
+    const arOverdueByCo = new Map(arOpenRows.map((row) => [row.company ?? "unknown", Number(row.overdue)]));
+    const companyHealth = [...new Set([...salesByCo.keys(), ...prevByCo.keys(), ...arOverdueByCo.keys()])]
+      .map(company => {
+        const total = salesByCo.get(company) ?? 0;
         const prev = prevByCo.get(company) ?? 0;
         const momPct = growthPercent(total, prev);
-        return { company, sales: total, prevSales: prev, momPct, arOverdue: arOverdueByCo.get(company) ?? 0 };
+        return { company: companyLabel(company), sales: total, prevSales: prev, momPct, arOverdue: arOverdueByCo.get(company) ?? 0 };
       })
-      .sort((a, b) => b.sales - a.sales)
-      .slice(0, 8);
+      .sort((a, b) => b.sales - a.sales);
 
     const bankMap = new Map<string, { amount: number; count: number }>();
     for (const r of bankRows) {
@@ -251,6 +244,8 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     }
 
     return {
+      company,
+      targetScope: company ? "unavailable" : "workspace",
       period: resolved.period,
       comparison: { label: comparison.label, currentStart: comparison.currentStart, currentEnd: comparison.currentEnd, previousStart: comparison.previousStart, previousEnd: comparison.previousEnd },
       anchor: { ...anchor, label: anchor.period === "year" ? `${anchor.year} (Yearly)` : `${anchor.year}-${String(anchor.month).padStart(2, "0")}` },

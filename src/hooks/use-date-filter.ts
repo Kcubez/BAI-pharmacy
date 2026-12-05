@@ -34,7 +34,9 @@ function toFiniteInt(value: string | null, fallback: number) {
 }
 
 function isDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00`).getTime());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00`);
+  return !Number.isNaN(date.getTime()) && `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}` === value;
 }
 
 function defaults(now: Date, period: PeriodMode): FilterState {
@@ -49,10 +51,12 @@ function defaults(now: Date, period: PeriodMode): FilterState {
 function fromUrl(params: URLSearchParams, fallback: FilterState): FilterState {
   const candidate = params.get("period");
   const period = candidate && PERIODS.has(candidate as PeriodMode) ? (candidate as PeriodMode) : fallback.period;
-  const year = toFiniteInt(params.get("year"), fallback.year);
+  const year = clamp(toFiniteInt(params.get("year"), fallback.year), 2000, 9999);
   const month = clamp(toFiniteInt(params.get("month"), fallback.month), 1, 12);
   const day = clamp(toFiniteInt(params.get("day"), fallback.day), 1, new Date(year, month, 0).getDate());
-  return { period, year, month, day, customFrom: params.get("from") ?? fallback.customFrom, customTo: params.get("to") ?? fallback.customTo };
+  const from = params.get("from") ?? fallback.customFrom, to = params.get("to") ?? fallback.customTo;
+  const valid = isDate(from) && isDate(to) && from <= to;
+  return { period, year, month, day, customFrom: valid ? from : fallback.customFrom, customTo: valid ? to : fallback.customTo };
 }
 
 function readStoredFilter(storageKey: string): FilterState | null {

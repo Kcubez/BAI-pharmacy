@@ -15,7 +15,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
   $queryRawTyped: mocks.raw,
 } }));
 vi.mock("@/generated/prisma/sql", () => Object.fromEntries([
-  "pharmacyOverviewTotals", "pharmacyOpenArSummary", "pharmacyOpenApSummary",
+  "pharmacyCompanySales", "pharmacyOverviewTotals", "pharmacyOpenArSummary", "pharmacyOpenApSummary",
   "pharmacyMonthlyCollections", "pharmacyMonthlyPurchases", "pharmacyMonthlySales",
 ].map((kind) => [kind, (...args: unknown[]) => ({ kind, args })])));
 

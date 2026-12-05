@@ -14,8 +14,8 @@ beforeEach(() => {
 it.skipIf(!existsSync("data-files/04-stock/June,July ,August 2026 Stock.xlsx"))("retains every price row in the actual August stock workbook", () => {
   const sheet = readPharmacyWorkbook(readFileSync("data-files/04-stock/June,July ,August 2026 Stock.xlsx")).find(s => s.sheetName === "August")!;
   const rows = parseStockSheet(sheet, "user", 2026, 8);
-  expect(rows).toHaveLength(782);
-  expect(rows.reduce((sum, row) => sum + (row.amount ?? 0), 0)).toBeCloseTo(3340919598.074168, 2);
+  expect(rows).toHaveLength(781);
+  expect(rows.reduce((sum, row) => sum + (row.amount ?? 0), 0)).toBeCloseTo(1670459799.037084, 2);
   expect(rows.find(row => row.itemCode === "B208")).toMatchObject({ qty: 1162, amount: 2547900 });
 });
 it("combines normalized codes and calculates a weighted price", () => {
@@ -43,4 +43,14 @@ it("does not restore trashed invoices during reconciliation", async () => {
   const result = await importReceivableSheet("user", arSheet("August"), "AR 2026.xlsx", new Date(), { overwrite: true });
   expect(result.skipped).toBe(1);
   expect(mocks.update).not.toHaveBeenCalled();
+});
+
+it("excludes snapshot totals and repeated headers", () => {
+  const rows = parseStockSheet({sheetName: "August", titleHint: "", rows: [
+    {"Item Code":"A", "Item Name":"Medicine", Qty:2,Amount:20},
+    {"Item Code":"Total", "Item Name":null,Amount:20},
+    {"Item Code":"CODE", "Item Name":"Description"},
+  ]}, "user", 2026,8);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].amount).toBe(20);
 });

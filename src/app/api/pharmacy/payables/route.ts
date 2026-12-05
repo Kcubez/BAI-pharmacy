@@ -1,3 +1,5 @@
+import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
+import { companyWhere } from "@/lib/pharmacy-company-sql";
 import { auth } from "@/lib/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +21,9 @@ export async function GET(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
+  const companyResult = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
+  if (!companyResult.success) return NextResponse.json({ message: "Invalid company" }, { status: 400 });
+  const company = companyResult.data;
   const resolved = parsePeriodParams(req.nextUrl.searchParams);
   const { start, end } = resolvePeriodRange(resolved);
   const paging = pharmacyPageSchema.safeParse({
@@ -29,7 +34,7 @@ export async function GET(req: NextRequest) {
 
   const { page, limit } = paging.data;
   const search = req.nextUrl.searchParams.get("q")?.trim() ?? "";
-  const cacheKey = `payables:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `payables-company-v1:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const now = new Date();
     const periodFilter = resolved.period === "overall"
@@ -39,7 +44,8 @@ export async function GET(req: NextRequest) {
       user_id = ${session.user.id}
       AND deleted_at IS NULL
       AND status IN (${Prisma.join(OPEN_AP_STATUSES)})
-      ${periodFilter}`;
+      ${periodFilter}
+      ${companyWhere(Prisma.sql`COALESCE(NULLIF(trim(company_name),''),supplier_name)`, company)}`;
     const searchFilter = search
       ? Prisma.sql` AND CONCAT_WS(' ', COALESCE(supplier_name, ''), invoice_number, COALESCE(po_number, '')) ILIKE ${`%${search}%`}`
       : Prisma.empty;
@@ -52,7 +58,7 @@ export async function GET(req: NextRequest) {
     const daysOverdue = Prisma.sql`CASE WHEN due_date IS NOT NULL AND due_date < ${now}
       THEN FLOOR(EXTRACT(EPOCH FROM (${now} - due_date)) / 86400)::int ELSE 0 END`;
 
-    const supplierKey = `payables-suppliers:${resolved.period}:${start.toISOString()}:${end.toISOString()}`;
+    const supplierKey = `payables-suppliers-company-v1:${company}:${resolved.period}:${start.toISOString()}:${end.toISOString()}`;
     const supplierRequest = cached("pharmacy", session.user.id, supplierKey, 60, () =>
       prisma.$queryRaw<SupplierRow[]>(Prisma.sql`
         SELECT COALESCE(NULLIF(TRIM(supplier_name), ''), 'Unknown') AS supplier,
