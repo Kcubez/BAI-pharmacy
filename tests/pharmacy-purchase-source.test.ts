@@ -1,0 +1,29 @@
+// @vitest-environment node
+import {readFileSync} from "node:fs";
+import {expect,it,vi} from "vitest";
+vi.mock("@/lib/pharmacy-import-audit",()=>({pharmacyImportDb:()=>{throw Error("Pure parser test");}}));
+import {readPharmacyWorkbook,detectPharmaSheetKind,parseInvoiceSheet} from "@/lib/pharmacy-import";
+import {purchaseSheetRole,purchaseSourcePeriod} from "@/lib/pharmacy-purchase-source";
+it.each(["June","July","August"])("selects only main Invoice as payable source in %s",month=>{
+ const file=`data-files/01-purchase/${month} Purchase Order And Invoice2026.xlsx`;
+ const sheets=readPharmacyWorkbook(readFileSync(file));
+ expect(sheets.filter(s=>detectPharmaSheetKind(s)==="invoice").map(s=>s.sheetName)).toEqual(["Invoice"]);
+ expect(purchaseSheetRole(sheets.find(s=>s.sheetName==="Sheet1")!)).toBe(month==="August"?"payable_summary":"prepaid");
+ const rows=parseInvoiceSheet(sheets.find(s=>s.sheetName==="Invoice")!,"owner");
+ expect(new Set(rows.map(r=>r.importKey)).size).toBe(rows.length);
+ expect(rows.filter(r=>!r.supplierName||!r.invoiceDate||!Number.isFinite(r.netAmount??r.amount??NaN))).toEqual([]);
+ expect(purchaseSourcePeriod(file,rows.map(r=>r.invoiceDate))).toBe(`2026-${{June:"06",July:"07",August:"08"}[month]}`);
+});
+it("keeps the missing Alvor debt and separate Mega invoice dates",()=>{
+ const sheet=readPharmacyWorkbook(readFileSync("data-files/01-purchase/August Purchase Order And Invoice2026.xlsx")).find(s=>s.sheetName==="Invoice")!;
+ const rows=parseInvoiceSheet(sheet,"owner");
+ expect(rows.find(r=>r.supplierName==="Alvor"&&r.amount===5254500)).toMatchObject({invoiceNumber:"Not supplied",netAmount:5254500,status:"unpaid"});
+ expect(rows.filter(r=>r.supplierName==="Mega"&&r.invoiceNumber==="299")).toHaveLength(2);
+ expect(rows.filter(r=>r.supplierName==="Zizawa"&&["13193","56008"].includes(r.invoiceNumber)).map(r=>r.invoiceNumber)).toEqual(["56008"]);
+});
+
+it("does not duplicate a numbered invoice when a later source corrects its PO reference",()=>{
+ const row={"Invoice Number":"12","Company Name":"Supplier","Invoice Date":46239,"Amount":100,"Purchase Order":"PO-old"};
+ const sheet={sheetName:"Invoice",titleHint:"",rows:[row]};
+ expect(parseInvoiceSheet(sheet,"owner")[0].importKey).toBe(parseInvoiceSheet({...sheet,rows:[{...row,"Purchase Order":"PO-corrected"}]},"owner")[0].importKey);
+});

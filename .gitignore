@@ -69,3 +69,6 @@ august-sample-files
 
 # Private pharmacy backup and repair plans
 /reports/sales-repair-dry-run/
+
+# Private raw financial audit evidence
+/reports/current-upload-audit/database.json

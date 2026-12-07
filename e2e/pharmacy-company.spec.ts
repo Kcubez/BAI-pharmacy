@@ -398,3 +398,17 @@ test("AR import requires explicit snapshot replacement and shows the chosen sour
  expect(payload).toContain('name="onlyKind"');expect(payload).toContain("receivable");
  for(const dark of [false,true]){await page.setViewportSize({width:390,height:844});await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);}
 });
+
+test("purchase reconciliation requires confirmation and explains reference sheets",async({page})=>{
+ await page.route("**/api/pharmacy/import/preview",r=>r.fulfill({json:{fileName:"August Purchase Order And Invoice2026.xlsx",sheetCount:3,importableSheets:1,importableRows:426,purchaseSource:{period:"2026-08",sheetName:"Invoice",rows:426,missingInvoiceCount:5},sheets:[{sheetName:"Invoice",kind:"invoice",rows:426},{sheetName:"Purchase first week",kind:"unknown",rows:178,note:"Weekly invoice reference only. Import the main Invoice sheet; this is not an additional payable."},{sheetName:"Sheet1",kind:"unknown",rows:212,note:"Payable summary only. Import the main Invoice sheet; this is not an additional payable."}]}}));
+ let payload="";
+ await page.route("**/api/pharmacy/import",r=>{payload=r.request().postData()??"";return r.fulfill({json:{fileName:"August Purchase Order And Invoice2026.xlsx",batchId:"purchase-fixture",created:426,updated:0,sheets:[{sheetName:"Invoice",kind:"invoice",total:426,created:426,updated:0,skipped:0,errors:[]}]}});});
+ await page.goto("/pharmacy/import");
+ await page.locator('input[type="file"]').setInputFiles({name:"August Purchase Order And Invoice2026.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("mocked workbook")});
+ const confirm=page.getByRole("button",{name:/Confirm import/});await expect(confirm).toBeDisabled();
+ await page.getByRole("combobox").first().click();await page.getByRole("option",{name:"Purchase Invoice",exact:true}).click();
+ await expect(page.getByText(/5 invoice numbers not supplied/)).toBeVisible();await expect(confirm).toBeDisabled();
+ await page.getByRole("checkbox",{name:/Reconcile purchase source/}).check();await confirm.click();
+ await expect.poll(()=>payload).toContain('name="reconcilePurchases"');
+ for(const dark of [false,true]){await page.setViewportSize({width:390,height:844});await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);}
+});

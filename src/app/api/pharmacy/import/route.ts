@@ -38,11 +38,12 @@ export async function POST(req: NextRequest) {
     onlyKind: formData.get("onlyKind") ?? undefined,
     replaceReceivables: formData.get("replaceReceivables"),
     replaceSales: formData.get("replaceSales"),
+    reconcilePurchases: formData.get("reconcilePurchases"),
   });
   if (!parsed.success) {
     return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "Invalid import options" }, { status: 400 });
   }
-  const { stockYear, stockMonth, overwrite, onlyKind, replaceReceivables, replaceSales } = parsed.data;
+  const { stockYear, stockMonth, overwrite, onlyKind, replaceReceivables, replaceSales, reconcilePurchases } = parsed.data;
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const rl = await checkRateLimit("import", session.user.id);
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest) {
       onlyKind,
       replaceReceivables,
       replaceSales,
+      reconcilePurchases,
       asOf: new Date(),
       source: "dashboard",
       uploadedByName: session.user.name,

@@ -1,3 +1,4 @@
+import { purchaseSheetRole, purchaseReferenceNote, purchaseSourcePeriod } from "@/lib/pharmacy-purchase-source";
 import { snapshotPeriod, salesCoverage } from "@/lib/pharmacy-source-policy";
 import { auth } from "@/lib/auth";
 import { isFileTooLarge, isSpreadsheetFile } from "@/lib/demand-parser";
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
           case "sales_istock":
             return { sheetName: sheet.sheetName, kind, rows: parseIStockSalesSheet(sheet, session.user.id).length, note: "Sales History by customer / Category company mapping" };
           default:
-            return { sheetName: sheet.sheetName, kind: "unknown" as const, rows: sheet.rows.length, note: "Skip မယ် (Weekly splits / Ledger / Aging summary)" };
+            return { sheetName: sheet.sheetName, kind: "unknown" as const, rows: sheet.rows.length, note: purchaseReferenceNote(purchaseSheetRole(sheet)) ?? "Unrecognized layout; no records imported." };
         }
       } catch {
         return { sheetName: sheet.sheetName, kind: "unknown" as const, rows: 0, note: "Parse မရပါ — skip မယ်" };
@@ -124,6 +125,7 @@ export async function POST(req: NextRequest) {
     const importable = sheets.filter((s) => s.kind !== "unknown");
     return NextResponse.json({
       fileName: file.name,
+      purchaseSource: (()=>{const main=workbookSheets.find(sheet=>purchaseSheetRole(sheet)==="main");if(!main)return null;const rows=parseInvoiceSheet(main,session.user.id);return {period:purchaseSourcePeriod(file.name,rows.map(row=>row.invoiceDate)),sheetName:main.sheetName,rows:rows.length,missingInvoiceCount:rows.filter(row=>row.invoiceNumber==="Not supplied").length};})(),
       receivableSnapshot: receivableVersions[0] ?? null,
       sourceWarnings: salesWarnings,
       salesCoverage: workbookSheets.flatMap(sheet=>{

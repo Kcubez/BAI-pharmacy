@@ -8,7 +8,7 @@ import {PrismaClient,Prisma} from "@/generated/prisma/client";
 import * as XLSX from "xlsx";
 const state=vi.hoisted(()=>({current:null as unknown}));
 vi.mock("@/lib/prisma",()=>({prisma:new Proxy({}, {get(_target,key){const current=state.current as Record<PropertyKey,unknown>;const value=current[key];return typeof value==="function"?value.bind(current):value;}})}));
-import {importPharmacyWorkbookWithHistory} from "@/lib/pharmacy-import";
+import {importPharmacyWorkbookWithHistory,readPharmacyWorkbook,parseInvoiceSheet} from "@/lib/pharmacy-import";
 import {auditPharmacyImport,pharmacyImportDb,importWrite} from "@/lib/pharmacy-import-audit";
 
 // A single outer transaction deliberately rolls back every fixture, including
@@ -113,7 +113,45 @@ it.skipIf(process.env.CHECK_IMPORT_AUDIT!=="1")("records exact committed changes
    for(const [month,total] of [[6,434273577],[7,431056060],[8,357585391]]) expect(maeiBefore.filter(row=>row.saleDate!.getUTCMonth()+1===month).reduce((sum,row)=>sum+(row.amount??0),0)).toBeCloseTo(total,2);
    await importPharmacyWorkbookWithHistory(userId,readFileSync("data-files/02-sales/july sales by items detail.xlsx"),"july sales by items detail.xlsx",{onlyKind:"sales_maei",replaceSales:true});
    expect((await tx.salesLine.findMany({where:{userId,channel:"MAEI",deletedAt:null},select:{id:true}})).map(row=>row.id).sort()).toEqual(maeiBefore.map(row=>row.id).sort());
+   // Purchase source reconciliation uses primary sheets, preserves repeated
+   // invoice numbers, and never lets older files revert newer payment status.
+   await tx.purchaseInvoice.createMany({data:[
+    {userId,invoiceNumber:"13193",supplierName:"Zizawa",companyName:"Zizawa",amount:63783000,netAmount:61869510,status:"overdue",sourceFileName:"August Purchase Order And Invoice2026.xlsx",sourceSheet:"Purchase first week",importKey:"legacy-weekly"},
+    {userId,invoiceNumber:"56008",supplierName:"Zizawa",companyName:"Zizawa",amount:63783000,netAmount:61869510,status:"overdue",sourceFileName:"August Purchase Order And Invoice2026.xlsx",sourceSheet:"Invoice",importKey:"legacy-main"},
+   ]});
+   const purchaseOptions={onlyKind:"invoice" as const,reconcilePurchases:true};
+   const expectedPurchases=new Map();
+   for(const month of ["June","July","August"]) {
+    const file=`${month} Purchase Order And Invoice2026.xlsx`,buffer=readFileSync(`data-files/01-purchase/${file}`);
+    for(const row of parseInvoiceSheet(readPharmacyWorkbook(buffer).find(sheet=>sheet.sheetName==="Invoice")!,userId))expectedPurchases.set(row.importKey,row);
+   }
+   for(const month of ["August","July","June"])await importPharmacyWorkbookWithHistory(userId,readFileSync(`data-files/01-purchase/${month} Purchase Order And Invoice2026.xlsx`),`${month} Purchase Order And Invoice2026.xlsx`,purchaseOptions);
+   const purchaseRows=await tx.purchaseInvoice.findMany({where:{userId,deletedAt:null}});
+   expect(purchaseRows).toHaveLength(expectedPurchases.size);
+   for(const row of purchaseRows) {
+    const expected=expectedPurchases.get(row.importKey)!;
+    expect(expected).toBeDefined();expect(row.netAmount).toBeCloseTo(expected.netAmount,2);
+    expect(row.status==="paid").toBe(expected.status==="paid");
+    expect(row.sourceSheet).toBe("Invoice");
+   }
+   expect(purchaseRows.filter(row=>row.companyName==="Zizawa"&&row.amount===63783000)).toHaveLength(1);
+   expect(purchaseRows.find(row=>row.companyName==="Alvor"&&row.amount===5254500)).toMatchObject({invoiceNumber:"Not supplied",netAmount:5254500});
+   await tx.purchaseInvoice.updateMany({where:{userId,sourceFileName:"August Purchase Order And Invoice2026.xlsx"},data:{deletedAt:new Date(),deletedByUserId:userId}});
+   const augustPurchase=readFileSync("data-files/01-purchase/August Purchase Order And Invoice2026.xlsx");
+   await importPharmacyWorkbookWithHistory(userId,augustPurchase,"August Purchase Order And Invoice2026.xlsx",purchaseOptions);
+   const afterRestore=await tx.purchaseInvoice.findMany({where:{userId,deletedAt:null}});
+   expect(afterRestore.map(row=>row.id).sort()).toEqual(purchaseRows.map(row=>row.id).sort());
+   const samePurchase=await importPharmacyWorkbookWithHistory(userId,augustPurchase,"August Purchase Order And Invoice2026.xlsx",purchaseOptions);
+   expect(await tx.pharmacyImportChange.count({where:{batchId:samePurchase.batchId}})).toBe(0);
+   const versionBook=(amounts:number[])=>{
+    const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(amounts.map(amount=>({"Invoice Number":"VERSION-I","Company Name":"Version fixture","Invoice Date":46204,"Amount":amount,"Credit Term":14,"Status":"Paid"}))),"Invoice");return XLSX.write(book,{type:"buffer",bookType:"xlsx"}) as Buffer;
+   };
+   await importPharmacyWorkbookWithHistory(userId,versionBook([100,200]),"June Purchase Order And Invoice2026.xlsx",purchaseOptions);
+   await importPharmacyWorkbookWithHistory(userId,versionBook([300]),"August Purchase Order And Invoice2026.xlsx",purchaseOptions);
+   await importPharmacyWorkbookWithHistory(userId,versionBook([100,200]),"June Purchase Order And Invoice2026.xlsx",purchaseOptions);
+   const versionRows=await tx.purchaseInvoice.findMany({where:{userId,companyName:"Version fixture",deletedAt:null}});
+   expect(versionRows).toHaveLength(1);expect(versionRows[0].amount).toBe(300);
    throw rollback;
-  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable,timeout:180000});
+  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable,timeout:240000});
  }catch(error){if(error!==rollback)throw error;}finally{await client.$disconnect();await pool.end();}
-},180000);
+},240000);

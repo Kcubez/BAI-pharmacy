@@ -1,3 +1,4 @@
+import { purchaseSheetRole, purchaseSourcePeriod } from "@/lib/pharmacy-purchase-source";
 import { ImportSourceError, snapshotPeriod, salesCoverage } from "@/lib/pharmacy-source-policy";
 import { companyEvidenceFromSheets, confirmedProductCompany, createCompanyMatcher, isStockArtifact } from "@/lib/pharmacy-product-company";
 import * as XLSX from "xlsx";
@@ -140,6 +141,9 @@ export function detectPharmaSheetKind(sheet: SheetRef): PharmaSheetKind {
   const name = sheet.sheetName.trim().toLowerCase();
   const first = sheet.rows[0] ?? {};
   const h = Object.keys(first).map(normalizeHeaderKey);
+
+  const purchaseRole = purchaseSheetRole(sheet);
+  if (purchaseRole && purchaseRole !== "main") return "unknown";
 
   // Name-based fast path for the known workbook layouts.
   if (/^(june|july|august) po$/.test(name) || name === "auguest po") return "po";
@@ -486,6 +490,7 @@ export interface ParsedInvoice {
 
 function mapInvoiceStatus(raw: unknown): string {
   const s = String(raw ?? "").trim().toLowerCase();
+  if (s.includes("partial")) return "partial";
   if (s.includes("paid") && !s.includes("unpaid")) return "paid";
   if (s.includes("overdue")) return "overdue";
   if (s.includes("partial")) return "partial";
@@ -493,20 +498,28 @@ function mapInvoiceStatus(raw: unknown): string {
 }
 
 export function parseInvoiceSheet(sheet: SheetRef, userId: string): ParsedInvoice[] {
+  const occurrences = new Map<string,number>();
   return sheet.rows.flatMap((row) => {
     const get = makeRowAccessor(row);
-    const invoiceNumber = String(get("invoice number") ?? "").trim();
-    if (!invoiceNumber) return [];
+    const suppliedInvoice = String(get("invoice number") ?? "").trim();
+    const invoiceDate = parseExcelDate(get("invoice date"));
+    const gross = toNumber(get("amount"));
+    const poNumber = get("purchase order") ? String(get("purchase order")).trim() : null;
+    if (!suppliedInvoice && !get("company name") && !invoiceDate) return [];
+    if (!suppliedInvoice && (!invoiceDate || gross == null)) return [];
+    const invoiceNumber = suppliedInvoice || "Not supplied";
     const supplierName = get("company name") ? String(get("company name")).trim() : null;
-    const keyBase = `${supplierName ?? "nosup"}:${invoiceNumber}`;
+    const keyBase = JSON.stringify([normalizeName(supplierName),suppliedInvoice || "missing",invoiceDate?.toISOString().slice(0,10) ?? null,suppliedInvoice ? null : normalizeName(poNumber)]);
+    const base = `ph:inv-v2:${userId}:${keyBase}`;
+    const occurrence=(occurrences.get(base)??0)+1;occurrences.set(base,occurrence);
     return [
       {
-        importKey: `ph:inv:${userId}:${keyBase}`,
+        importKey: occurrence===1?base:`${base}:record:${occurrence}`,
         supplierName,
-        poNumber: get("purchase order") ? String(get("purchase order")).trim() : null,
+        poNumber,
         invoiceNumber,
         creditTermDays: toNumber(get("credit term")),
-        invoiceDate: parseExcelDate(get("invoice date")),
+        invoiceDate,
         arrivalDate: parseExcelDate(get("arrival date")),
         dueDate: parseExcelDate(get("due date")),
         amount: toNumber(get("amount")),
@@ -1026,7 +1039,7 @@ function opsFor<TCreate, TUpdate>(userId: string, delegate: {
   }): Promise<Array<{ id: string; importKey: string | null }>>;
   createMany(args: { data: TCreate[]; skipDuplicates: boolean }): Promise<{ count: number }>;
   update(args: { where: { id: string }; data: TUpdate }): Promise<unknown>;
-}, table?: "receivable" | "sales_line"): BulkOps<TCreate, TUpdate> {
+}, table?: "receivable" | "sales_line" | "purchase_invoice"): BulkOps<TCreate, TUpdate> {
   return {
     findExisting: async (keys: string[]) => {
       const map = new Map<string, string>();
@@ -1160,7 +1173,28 @@ export async function importInvoiceSheet(
   asOf: Date = new Date(),
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
-  const rows = parseInvoiceSheet(sheet, userId);
+  const parsed = parseInvoiceSheet(sheet,userId);
+  const incomingPeriod=purchaseSourcePeriod(sourceFileName,parsed.map(row=>row.invoiceDate));
+  const groupKey=(key:string)=>key.replace(/:record:\d+$/,"");
+  const incomingGroups=new Set(parsed.map(row=>groupKey(row.importKey)));
+  const existing=await pharmacyImportDb().purchaseInvoice.findMany({
+    where:{userId,OR:[{deletedAt:null},{importKey:{in:parsed.map(row=>row.importKey)}}]},
+    select:{id:true,importKey:true,sourceFileName:true,invoiceDate:true,deletedAt:true},
+  });
+  const relevant=existing.filter(row=>row.importKey && incomingGroups.has(groupKey(row.importKey)));
+  const groupVersion=new Map<string,string>();
+  for(const old of relevant) {
+    const group=groupKey(old.importKey!);
+    const period=purchaseSourcePeriod(old.sourceFileName??"",[old.invoiceDate]);
+    if(period>(groupVersion.get(group)??""))groupVersion.set(group,period);
+  }
+  const rows=parsed.filter(row=>(groupVersion.get(groupKey(row.importKey))??"")<=incomingPeriod);
+  // A newer invoice version replaces that invoice's complete record group,
+  // including older repeated lines no longer supplied. Unrelated historical
+  // invoices are retained. This makes forward/reverse upload order agree.
+  const acceptedGroups=new Set(rows.map(row=>groupKey(row.importKey)));
+  const archiveIds=relevant.filter(row=>!row.deletedAt && acceptedGroups.has(groupKey(row.importKey!)) && purchaseSourcePeriod(row.sourceFileName??"",[row.invoiceDate])<incomingPeriod).map(row=>row.id);
+  if(archiveIds.length)await pharmacyImportDb().purchaseInvoice.updateMany({where:{userId,id:{in:archiveIds}},data:{deletedAt:new Date(),deletedByUserId:userId,deletedReason:"Superseded by newer main invoice version"}});
   const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
   await prewarmCaches(ctx, rows.map((r) => r.supplierName), []);
   const entries: Array<BulkEntry<Prisma.PurchaseInvoiceCreateManyInput, Prisma.PurchaseInvoiceUpdateInput>> = [];
@@ -1173,7 +1207,7 @@ export async function importInvoiceSheet(
     // Recompute overdue from dueDate when the sheet leaves it blank.
     let status = r.status;
     let overdueDays = r.overdueDays;
-    if (r.dueDate && status !== "paid") {
+    if (r.dueDate && status !== "paid" && status !== "partial") {
       const diff = Math.floor((asOf.getTime() - r.dueDate.getTime()) / 86400000);
       if (diff > 0) {
         status = "overdue";
@@ -1193,11 +1227,12 @@ export async function importInvoiceSheet(
     entries.push({
       rowIdx, importKey: r.importKey,
       create: { ...data, userId, importKey: r.importKey },
-      update: data,
+      update: { ...data, ...ctx.restore },
     });
   }
-  return bulkWrite(ctx, "invoice", rows.length, entries,
-    opsFor(userId, pharmacyImportDb().purchaseInvoice));
+  const result=await bulkWrite(ctx, "invoice", rows.length, entries,
+    opsFor(userId, pharmacyImportDb().purchaseInvoice,"purchase_invoice"));
+  result.total=parsed.length;result.skipped+=parsed.length-rows.length;return result;
 }
 
 export async function importPriceListSheet(
@@ -1581,7 +1616,7 @@ async function importPharmacyWorkbookContents(
   userId: string,
   fileBuffer: Buffer,
   sourceFileName: string,
-  opts?: { stockYear?: number; stockMonth?: number; asOf?: Date; overwrite?: boolean; onlyKind?: PharmaSheetKind; replaceReceivables?: boolean; replaceSales?: boolean },
+  opts?: { stockYear?: number; stockMonth?: number; asOf?: Date; overwrite?: boolean; onlyKind?: PharmaSheetKind; replaceReceivables?: boolean; replaceSales?: boolean; reconcilePurchases?: boolean },
 ): Promise<ImportSummary[]> {
   const overwrite = opts?.overwrite ?? false;
   const sheets = readPharmacyWorkbook(fileBuffer);
@@ -1589,6 +1624,20 @@ async function importPharmacyWorkbookContents(
   const selected = sheets.filter(sheet => !opts?.onlyKind || detectPharmaSheetKind(sheet) === opts.onlyKind);
   if (!selected.some(sheet => detectPharmaSheetKind(sheet) !== "unknown")) throw new ImportSourceError("No sheets match the selected import type.");
   if(opts?.replaceReceivables && (opts.onlyKind !== "receivable" || opts.replaceSales)) throw new ImportSourceError("AR replacement requires Receivable only and cannot be combined with sales replacement.");
+  const purchaseSheets=selected.filter(sheet=>detectPharmaSheetKind(sheet)==="invoice");
+  if(purchaseSheets.length && (!opts?.reconcilePurchases || opts.onlyKind!=="invoice")) throw new ImportSourceError("Select Purchase Invoice and confirm Reconcile purchase source. Weekly/prepaid summaries are references, not additional invoices.");
+  if(opts?.reconcilePurchases && (opts.onlyKind!=="invoice" || opts.replaceSales || opts.replaceReceivables)) throw new ImportSourceError("Purchase reconciliation requires Purchase Invoice only.");
+  if(purchaseSheets.length>1 || (purchaseSheets.length && purchaseSheetRole(purchaseSheets[0])!=="main")) throw new ImportSourceError("Provide one authoritative main Invoice sheet.");
+  if(purchaseSheets.length) {
+    const rows=parseInvoiceSheet(purchaseSheets[0],userId);
+    if(!rows.length || rows.some(row=>!row.supplierName||!row.invoiceDate||!Number.isFinite(row.netAmount??row.amount??NaN)))throw new ImportSourceError("Purchase Invoice contains incomplete supplier, date or amount fields. No invoices were reconciled.");
+    const period=purchaseSourcePeriod(sourceFileName,rows.map(row=>row.invoiceDate));
+    // Archive only this source month's imported versions. Keep historical main
+    // invoices from other months, then update shared identities newest-first.
+    const current=await pharmacyImportDb().purchaseInvoice.findMany({where:{userId,deletedAt:null},select:{id:true,sourceFileName:true,invoiceDate:true}});
+    const ids=current.filter(row=>{if(!row.sourceFileName)return false;try{return purchaseSourcePeriod(row.sourceFileName,[row.invoiceDate])===period;}catch{return false;}}).map(row=>row.id);
+    if(ids.length)await pharmacyImportDb().purchaseInvoice.updateMany({where:{userId,id:{in:ids}},data:{deletedAt:new Date(),deletedByUserId:userId,deletedReason:"Reconciled authoritative main Purchase Invoice source"}});
+  }
   const arSheets = selected.filter(sheet => detectPharmaSheetKind(sheet) === "receivable");
   let chosenAr: SheetRef | undefined;
   if (arSheets.length) {
@@ -1639,7 +1688,7 @@ async function importPharmacyWorkbookContents(
         await push(importPOSheet(userId, sheet, sourceFileName, { overwrite }));
         break;
       case "invoice":
-        await push(importInvoiceSheet(userId, sheet, sourceFileName, opts?.asOf, { overwrite }));
+        await push(importInvoiceSheet(userId, sheet, sourceFileName, opts?.asOf, { overwrite: true }));
         break;
       case "price_list":
         await push(importPriceListSheet(userId, sheet, sourceFileName));
@@ -1695,7 +1744,7 @@ async function importPharmacyWorkbookContents(
         summaries.push(emptySummary("unknown", sheet.sheetName, sheet.rows.length));
     }
   }
-  if ((chosenAr || opts?.replaceSales) && summaries.some(summary=>summary.errors.length)) throw new ImportSourceError("Replacement import failed validation. All replacement changes were rolled back.");
+  if ((chosenAr || opts?.replaceSales || opts?.reconcilePurchases) && summaries.some(summary=>summary.errors.length)) throw new ImportSourceError("Replacement import failed validation. All replacement changes were rolled back.");
   // Reconcile missing companies after every upload, independent of file order.
   const products = await pharmacyImportDb().pharmaProduct.findMany({
     where: { userId, deletedAt: null },
@@ -1722,14 +1771,14 @@ async function importPharmacyWorkbookContents(
 
 export type PharmacyWorkbookOptions = {
   stockYear?: number; stockMonth?: number; asOf?: Date; overwrite?: boolean; onlyKind?: PharmaSheetKind;
-  replaceReceivables?: boolean; replaceSales?: boolean;
+  replaceReceivables?: boolean; replaceSales?: boolean; reconcilePurchases?: boolean;
   source?: "dashboard" | "telegram"; uploadedByName?: string;
 };
 
 export async function importPharmacyWorkbookWithHistory(userId: string, fileBuffer: Buffer, sourceFileName: string, opts: PharmacyWorkbookOptions = {}) {
   // Parsing before the transaction rejects malformed workbooks without taking a lock.
   readPharmacyWorkbook(fileBuffer);
-  return auditPharmacyImport(userId, fileBuffer, sourceFileName, {...opts,overwrite:Boolean(opts.overwrite || opts.replaceReceivables || opts.replaceSales)},
+  return auditPharmacyImport(userId, fileBuffer, sourceFileName, {...opts,overwrite:Boolean(opts.overwrite || opts.replaceReceivables || opts.replaceSales || opts.reconcilePurchases)},
     () => importPharmacyWorkbookContents(userId, fileBuffer, sourceFileName, opts));
 }
 
