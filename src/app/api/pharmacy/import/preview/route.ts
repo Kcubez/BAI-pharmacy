@@ -1,3 +1,4 @@
+import { snapshotPeriod, salesCoverage } from "@/lib/pharmacy-source-policy";
 import { auth } from "@/lib/auth";
 import { isFileTooLarge, isSpreadsheetFile } from "@/lib/demand-parser";
 import {
@@ -57,7 +58,8 @@ export async function POST(req: NextRequest) {
 
   const buffer = Buffer.from(await file.arrayBuffer());
   try {
-    const sheets = readPharmacyWorkbook(buffer).map((sheet) => {
+    const workbookSheets = readPharmacyWorkbook(buffer);
+    const sheets = workbookSheets.map((sheet) => {
       const kind = detectPharmaSheetKind(sheet);
       try {
         switch (kind) {
@@ -89,10 +91,15 @@ export async function POST(req: NextRequest) {
             return { sheetName: sheet.sheetName, kind, rows: parseStoreInSheet(sheet, session.user.id).length, note: "Store-in lots (name + batch)" };
           case "returns":
             return { sheetName: sheet.sheetName, kind, rows: parseReturnsSheet(sheet, session.user.id).length, note: "Return-in lines" };
-          case "receivable":
-            return { sheetName: sheet.sheetName, kind, rows: parseReceivableSheet(sheet, session.user.id).length };
-          case "sales_maei":
-            return { sheetName: sheet.sheetName, kind, rows: parseMaEiSheet(sheet, session.user.id).length };
+          case "receivable": {
+            const rows = parseReceivableSheet(sheet,session.user.id);
+            const period = snapshotPeriod(sheet.sheetName,file.name,rows.map(row=>row.invoiceDate));
+            return {sheetName:sheet.sheetName,kind,rows:rows.length,note:`Snapshot ${period}; ${rows.filter(row=>row.invoiceNo==="Not supplied").length} missing invoice numbers. Only the latest snapshot is used when replacement is confirmed.`};
+          }
+          case "sales_maei": {
+            const rows=parseMaEiSheet(sheet,session.user.id),coverage=salesCoverage("MAEI",rows.map(row=>row.saleDate));
+            return {sheetName:sheet.sheetName,kind,rows:rows.length,note:`Reporting dates ${coverage.from} to ${coverage.to}; amounts use sale dates, not the file name.`};
+          }
           case "sales_mega":
             return { sheetName: sheet.sheetName, kind, rows: parseMegaSheet(sheet, session.user.id).length };
           case "sales_istock":
@@ -104,9 +111,28 @@ export async function POST(req: NextRequest) {
         return { sheetName: sheet.sheetName, kind: "unknown" as const, rows: 0, note: "Parse မရပါ — skip မယ်" };
       }
     });
+    const receivableVersions = workbookSheets.filter(sheet=>detectPharmaSheetKind(sheet)==="receivable").map(sheet=>{
+      const rows=parseReceivableSheet(sheet,session.user.id);
+      return {sheetName:sheet.sheetName,period:snapshotPeriod(sheet.sheetName,file.name,rows.map(row=>row.invoiceDate)),rows:rows.length,missingInvoiceCount:rows.filter(row=>row.invoiceNo==="Not supplied").length};
+    }).sort((a,b)=>b.period.localeCompare(a.period));
+    const salesWarnings = workbookSheets.flatMap(sheet=>{
+      const kind=detectPharmaSheetKind(sheet);
+      if(!["sales_maei","sales_mega","sales_istock"].includes(kind)) return [];
+      const rows=kind==="sales_maei"?parseMaEiSheet(sheet,session.user.id):kind==="sales_mega"?parseMegaSheet(sheet,session.user.id):parseIStockSalesSheet(sheet,session.user.id);
+      try {salesCoverage(rows[0]?.channel ?? "",rows.map(row=>row.saleDate));return [];} catch(error) {return [`${sheet.sheetName}: ${(error as Error).message}`];}
+    });
     const importable = sheets.filter((s) => s.kind !== "unknown");
     return NextResponse.json({
       fileName: file.name,
+      receivableSnapshot: receivableVersions[0] ?? null,
+      sourceWarnings: salesWarnings,
+      salesCoverage: workbookSheets.flatMap(sheet=>{
+        const kind=detectPharmaSheetKind(sheet);
+        const parser=kind==="sales_maei"?parseMaEiSheet:kind==="sales_mega"?parseMegaSheet:kind==="sales_istock"?parseIStockSalesSheet:null;
+        if(!parser)return [];
+        const rows=parser(sheet,session.user.id);
+        try{const range=salesCoverage(rows[0]?.channel ?? "",rows.map(row=>row.saleDate));return [{kind,sheetName:sheet.sheetName,from:range.from,to:range.to}];}catch{return [];}
+      }),
       sheets,
       sheetCount: sheets.length,
       importableSheets: importable.length,

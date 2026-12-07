@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 vi.mock("@/lib/pharmacy-import-audit", () => ({ pharmacyImportDb: () => { throw Error("Parser must not write"); } }));
-import { readPharmacyWorkbook, detectPharmaSheetKind, parseIStockSalesSheet, parseMegaSheet } from "@/lib/pharmacy-import";
+import { readPharmacyWorkbook, detectPharmaSheetKind, parseIStockSalesSheet, parseMegaSheet, parseMaEiSheet } from "@/lib/pharmacy-import";
 
 it.each([
   ["june", "06", 1395, 551893415, 1067, 600303480.11],
@@ -41,4 +41,16 @@ it("normalizes date1904 serial dates before parsing", () => {
   ws.A2.z="yyyy-mm-dd";XLSX.utils.book_append_sheet(wb,ws,"iStock");
   const rows=parseIStockSalesSheet(readPharmacyWorkbook(XLSX.write(wb,{type:"buffer",bookType:"xlsx"}))[0],"owner");
   expect(rows[0].saleDate?.toISOString().slice(0,10)).toBe("2026-06-01");
+});
+
+it("monthly MA EI files are separate source versions and preserve every month",()=>{
+ const all=[];
+ for(const [name,amount] of [["june",391025450],["july",470769659],["August",433534086]] as const) {
+  const sheet=readPharmacyWorkbook(readFileSync(`data-files/02-sales/${name} sales by items detail.xlsx`)).find(s=>detectPharmaSheetKind(s)==="sales_maei")!;
+  const rows=parseMaEiSheet(sheet,"owner");
+  expect(rows.reduce((sum,row)=>sum+(row.amount??0),0)).toBeCloseTo(amount,2);
+  expect(rows.every(row=>row.saleDate && Number.isFinite(row.saleDate.getTime()))).toBe(true);
+  all.push(...rows);
+ }
+ expect(new Set(all.map(row=>row.importKey)).size).toBe(all.length);
 });

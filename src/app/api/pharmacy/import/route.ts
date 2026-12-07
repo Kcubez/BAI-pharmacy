@@ -1,3 +1,4 @@
+import { ImportSourceError } from "@/lib/pharmacy-source-policy";
 import { ImportBusyError } from "@/lib/pharmacy-import-audit";
 import { auth } from "@/lib/auth";
 import { isFileTooLarge, isSpreadsheetFile } from "@/lib/demand-parser";
@@ -35,11 +36,13 @@ export async function POST(req: NextRequest) {
     stockMonth: formData.get("stockMonth") ?? undefined,
     overwrite: formData.get("overwrite") ?? undefined,
     onlyKind: formData.get("onlyKind") ?? undefined,
+    replaceReceivables: formData.get("replaceReceivables"),
+    replaceSales: formData.get("replaceSales"),
   });
   if (!parsed.success) {
     return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "Invalid import options" }, { status: 400 });
   }
-  const { stockYear, stockMonth, overwrite, onlyKind } = parsed.data;
+  const { stockYear, stockMonth, overwrite, onlyKind, replaceReceivables, replaceSales } = parsed.data;
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const rl = await checkRateLimit("import", session.user.id);
@@ -52,6 +55,8 @@ export async function POST(req: NextRequest) {
       stockMonth,
       overwrite,
       onlyKind,
+      replaceReceivables,
+      replaceSales,
       asOf: new Date(),
       source: "dashboard",
       uploadedByName: session.user.name,
@@ -65,7 +70,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return NextResponse.json(
       { message: `Import failed: ${(e as Error).message}` },
-      { status: e instanceof ImportBusyError ? 409 : 500 },
+      { status: e instanceof ImportBusyError || e instanceof ImportSourceError ? 409 : 500 },
     );
   }
 }

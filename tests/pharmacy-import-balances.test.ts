@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 const mocks = vi.hoisted(() => ({ findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { receivable: mocks } }));
 vi.mock("@/lib/demand-parser", () => ({ parseExcelDate: (v: unknown) => v ? new Date(String(v)) : null }));
-import { parseStockSheet, readPharmacyWorkbook, importReceivableSheet } from "@/lib/pharmacy-import";
+import { parseStockSheet, readPharmacyWorkbook, importReceivableSheet, parseReceivableSheet } from "@/lib/pharmacy-import";
 const arSheet = (sheetName: string) => ({ sheetName, titleHint: "", rows: [{ "Invoice No.": "1", "Customer Name": "Customer", "Payment Status": "Paid", "Net Amount": 100, "Paid Date": "2026-08-01" }] });
 beforeEach(() => {
   mocks.findMany.mockResolvedValue([]);
@@ -27,22 +27,22 @@ it("combines normalized codes and calculates a weighted price", () => {
   expect(rows[0]).toMatchObject({ itemCode: "A1", qty: 5, amount: 80, unitPrice: 16 });
 });
 it("updates an older invoice from a newer monthly source without requiring overwrite", async () => {
-  mocks.findMany.mockResolvedValue([{ id: "id", importKey: "ph:ar:user:Customer:1", sourceSheet: "June", sourceFileName: "AR 2026.xlsx", deletedAt: null }]);
+  mocks.findMany.mockResolvedValue([{ id: "id", importKey: parseReceivableSheet(arSheet("June"),"user")[0].importKey, sourceSheet: "June", sourceFileName: "AR 2026.xlsx", deletedAt: null }]);
   const result = await importReceivableSheet("user", arSheet("August"), "AR 2026.xlsx");
   expect(result.updated).toBe(1);
   expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ paymentStatus: "paid", sourceSheet: "August" }) }));
 });
 it("does not replace newer invoice status with an older file even with overwrite", async () => {
-  mocks.findMany.mockResolvedValue([{ id: "id", importKey: "ph:ar:user:Customer:1", sourceSheet: "August", sourceFileName: "AR 2026.xlsx", deletedAt: null }]);
+  mocks.findMany.mockResolvedValue([{ id: "id", importKey: parseReceivableSheet(arSheet("June"),"user")[0].importKey, sourceSheet: "August", sourceFileName: "AR 2026.xlsx", deletedAt: null }]);
   const result = await importReceivableSheet("user", arSheet("June"), "AR 2026.xlsx", new Date(), { overwrite: true });
   expect(result.skipped).toBe(1);
   expect(mocks.update).not.toHaveBeenCalled();
 });
-it("does not restore trashed invoices during reconciliation", async () => {
-  mocks.findMany.mockResolvedValue([{ id: "id", importKey: "ph:ar:user:Customer:1", sourceSheet: "June", sourceFileName: "AR 2026.xlsx", deletedAt: new Date() }]);
+it("restores trashed invoices from an eligible source version", async () => {
+  mocks.findMany.mockResolvedValue([{ id: "id", importKey: parseReceivableSheet(arSheet("June"),"user")[0].importKey, sourceSheet: "June", sourceFileName: "AR 2026.xlsx", deletedAt: new Date() }]);
   const result = await importReceivableSheet("user", arSheet("August"), "AR 2026.xlsx", new Date(), { overwrite: true });
-  expect(result.skipped).toBe(1);
-  expect(mocks.update).not.toHaveBeenCalled();
+  expect(result.updated).toBe(1);
+  expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({deletedAt:null,deletedByUserId:null,restoredByUserId:"user"})}));
 });
 
 it("excludes snapshot totals and repeated headers", () => {

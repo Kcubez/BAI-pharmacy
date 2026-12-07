@@ -1245,6 +1245,9 @@ interface PharmaPreviewSheet {
 }
 
 interface PharmaPreview {
+  receivableSnapshot?: {sheetName:string;period:string;rows:number;missingInvoiceCount:number} | null;
+  sourceWarnings?: string[];
+  salesCoverage?: Array<{kind:string;sheetName:string;from:string;to:string}>;
   fileName: string;
   sheets: PharmaPreviewSheet[];
   sheetCount: number;
@@ -1268,6 +1271,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
   const mutation = usePharmacyImport();
   const [kindOption, setKindOption] = useState("auto");
   const [overwrite, setOverwrite] = useState(false);
+  const [replaceSnapshot, setReplaceSnapshot] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PharmaPreview | null>(null);
@@ -1286,6 +1290,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
   }, [mutation.isPending]);
 
   async function runPreview(nextFile: File) {
+    setReplaceSnapshot(false);
     setFile(nextFile);
     setPreview(null);
     setPreviewError(null);
@@ -1316,6 +1321,8 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
     form.set("file", file);
     if (kindOption !== "auto") form.set("onlyKind", kindOption);
     if (overwrite) form.set("overwrite", "true");
+    if (replaceSnapshot && kindOption === "receivable") form.set("replaceReceivables", "true");
+    if (replaceSnapshot && kindOption.startsWith("sales_")) form.set("replaceSales", "true");
     setElapsed(0);
     mutation.mutate(form, {
       onSuccess: (d) => {
@@ -1335,6 +1342,11 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
     mutation.reset();
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
+
+  const selectedPreview = (preview?.sheets ?? []).filter(sheet=>
+    (kindOption === "auto" || sheet.kind === kindOption) && sheet.kind !== "unknown"
+    && (kindOption !== "receivable" || sheet.sheetName === preview?.receivableSnapshot?.sheetName));
+  const previewRows = selectedPreview.reduce((sum,sheet)=>sum+sheet.rows,0);
 
   return (
     <div className="space-y-6">
@@ -1361,7 +1373,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">Type:</span>
-            <Select value={kindOption} onValueChange={(v) => setKindOption(v ?? "auto")}>
+            <Select value={kindOption} onValueChange={(v) => { setKindOption(v ?? "auto"); setReplaceSnapshot(false); }}>
               <SelectTrigger className="w-64">
                 <span className="truncate">{kindOption === "auto" ? "✨ Auto-detect (all sheets)" : PHARMA_KIND_HINTS.find((h) => h.kind === kindOption)?.label ?? kindOption}</span>
               </SelectTrigger>
@@ -1378,6 +1390,16 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
               Expected columns for <span className="font-semibold">{PHARMA_KIND_HINTS.find((h) => h.kind === kindOption)?.label}</span>:{" "}
               <code className="text-[11px]">{PHARMA_KIND_HINTS.find((h) => h.kind === kindOption)?.columns}</code>
             </p>
+          )}
+          {(kindOption === "receivable" || kindOption.startsWith("sales_")) && (
+            <label className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm">
+              <input type="checkbox" checked={replaceSnapshot} disabled={mutation.isPending} onChange={event=>setReplaceSnapshot(event.target.checked)} className="mt-1" />
+              <span><span className="font-medium">{kindOption === "receivable" ? "Replace complete AR snapshot" : "Replace selected sales period"}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{kindOption === "receivable"
+                  ? "Use the latest month-named sheet in this file. Replace all current receivables with that complete list, restore matching deleted records, and archive rows absent from the new snapshot. Missing invoice numbers remain marked Not supplied."
+                  : "Replace this sales channel within the dates shown in preview. Restore matching deleted rows and archive omitted rows. Other source periods and channels stay unchanged."} Changes are recorded in Import history.</span>
+              </span>
+            </label>
           )}
           <div
             role="button"
@@ -1462,12 +1484,15 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
       {preview && !result && (
         <Card>
           <CardHeader>
+            {preview.receivableSnapshot && <p className="text-sm text-muted-foreground">AR snapshot — choose Receivable and confirm replacement: <strong>{preview.receivableSnapshot.sheetName} {preview.receivableSnapshot.period}</strong> · {preview.receivableSnapshot.rows.toLocaleString()} records · {preview.receivableSnapshot.missingInvoiceCount} invoice numbers not supplied. Older snapshot sheets are skipped.</p>}
+            {(preview.salesCoverage ?? []).filter(range=>kindOption==="auto"||range.kind===kindOption).map(range=><p key={range.sheetName} className="text-sm text-muted-foreground">{range.sheetName}: <strong>{range.from} to {range.to}</strong></p>)}
+            {(preview.sourceWarnings ?? []).map(warning=><p key={warning} className="text-sm text-destructive">{warning}</p>)}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base">
                   2. Preview — {preview.fileName}{" "}
                   <Badge variant="secondary" className="ml-1">
-                    {preview.importableSheets}/{preview.sheetCount} sheets · {preview.importableRows.toLocaleString()} rows
+                    {selectedPreview.length}/{preview.sheetCount} sheets · {previewRows.toLocaleString()} rows
                   </Badge>
                 </CardTitle>
                 <CardDescription>
@@ -1486,7 +1511,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
                   />
                   Overwrite existing
                 </label>
-                <Button size="sm" onClick={handleConfirm} disabled={mutation.isPending}>
+                <Button size="sm" onClick={handleConfirm} disabled={mutation.isPending || (kindOption === "receivable" && !replaceSnapshot) || (kindOption === "auto" && Boolean(preview.receivableSnapshot))}>
                   {mutation.isPending ? (
                     <>
                       <Spinner data-icon="inline-start" />

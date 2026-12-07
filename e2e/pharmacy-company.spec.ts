@@ -380,3 +380,21 @@ test("KPI source dialogs load lazily with the selected company and period",async
  await expect(dialog).toContainText("differs from the displayed card");
  expect(new URL(requests.at(-1)!).searchParams.get("company")).toBe("other");
 });
+
+test("AR import requires explicit snapshot replacement and shows the chosen source",async({page})=>{
+ await page.route("**/api/pharmacy/import/preview",r=>r.fulfill({json:{fileName:"AR 2026.xlsx",sheetCount:3,importableSheets:3,importableRows:7700,receivableSnapshot:{sheetName:"August",period:"2026-08",rows:2654,missingInvoiceCount:60},sourceWarnings:[],sheets:[{sheetName:"June",kind:"receivable",rows:2400},{sheetName:"July",kind:"receivable",rows:2646},{sheetName:"August",kind:"receivable",rows:2654}]}}));
+ let payload="";
+ await page.route("**/api/pharmacy/import",r=>{payload=r.request().postData()??"";return r.fulfill({json:{fileName:"AR 2026.xlsx",batchId:"fixture",created:2654,updated:0,sheets:[{sheetName:"August",kind:"receivable",total:2654,created:2654,updated:0,skipped:0,errors:[]}]}});});
+ await page.goto("/pharmacy/import");
+ await page.locator('input[type="file"]').setInputFiles({name:"AR 2026.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from("mocked workbook")});
+ const confirm=page.getByRole("button",{name:/Confirm import/});
+ await expect(confirm).toBeDisabled();
+ await page.getByRole("combobox").first().click();await page.getByRole("option",{name:"Receivable",exact:true}).click();
+ await expect(confirm).toBeDisabled();
+ await expect(page.getByText(/August 2026-08/)).toBeVisible();
+ await page.getByRole("checkbox",{name:/Replace complete AR snapshot/}).check();
+ await expect(confirm).toBeEnabled();await confirm.click();
+ await expect.poll(()=>payload).toContain('name="replaceReceivables"');
+ expect(payload).toContain('name="onlyKind"');expect(payload).toContain("receivable");
+ for(const dark of [false,true]){await page.setViewportSize({width:390,height:844});await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);}
+});

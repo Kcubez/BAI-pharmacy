@@ -152,6 +152,8 @@ export const pharmacyImportSchema = z.object({
     (v) => v === true || v === "true" || v === "on" || v === "1",
     z.boolean().default(false),
   ),
+  replaceReceivables: z.preprocess(v => v === true || v === "true", z.boolean().default(false)),
+  replaceSales: z.preprocess(v => v === true || v === "true", z.boolean().default(false)),
   // Restrict an import/confirm to a single sheet kind (type picker).
   onlyKind: z.enum([
     "po", "invoice", "price_list", "stock", "receivable",

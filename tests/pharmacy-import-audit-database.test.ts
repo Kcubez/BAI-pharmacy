@@ -1,4 +1,5 @@
 // @vitest-environment node
+import {readFileSync} from "node:fs";
 import {expect,it,vi} from "vitest";
 import {loadEnvConfig} from "@next/env";
 import {Pool} from "pg";
@@ -75,7 +76,44 @@ it.skipIf(process.env.CHECK_IMPORT_AUDIT!=="1")("records exact committed changes
    expect(salesRows.find(row=>row.importKey?.endsWith(":line:bonus:1"))).toMatchObject({amount:0,focQty:1});
    await importPharmacyWorkbookWithHistory(userId,salesBuffer,"sales-fixture.xlsx",{overwrite:true});
    expect(await tx.salesLine.count({where:{userId}})).toBe(3);
+   // Another file version cannot be merged even with ordinary overwrite.
+   await expect(importPharmacyWorkbookWithHistory(userId,salesBuffer,"other-version.xlsx",{onlyKind:"sales_istock",overwrite:true})).rejects.toThrow(/Another ISTOCK source/);
+   await tx.salesLine.create({data:{userId,importKey:"obsolete-sales",channel:"ISTOCK",saleDate:new Date("2026-07-15"),amount:999}});
+   await importPharmacyWorkbookWithHistory(userId,salesBuffer,"other-version.xlsx",{onlyKind:"sales_istock",replaceSales:true});
+   expect(await tx.salesLine.count({where:{userId,channel:"ISTOCK",deletedAt:null}})).toBe(1);
+   expect(await tx.salesLine.count({where:{userId,channel:"MEGA",deletedAt:null}})).toBe(2);
+   const arBuffer=readFileSync("data-files/03-receivable/jun july aug receivable.xlsx");
+   await tx.receivable.create({data:{userId,invoiceNo:"legacy-old",invoiceDate:new Date("2026-06-01"),companyName:"RCP",customerName:"Old-only debt",netAmount:999,sourceSheet:"June",sourceFileName:"AR 2026.xlsx",paymentStatus:"pending",importKey:"old-ar-key"}});
+   const arOptions={onlyKind:"receivable" as const,replaceReceivables:true};
+   await expect(importPharmacyWorkbookWithHistory(userId,arBuffer,"AR 2026.xlsx",{onlyKind:"receivable"})).rejects.toThrow(/confirm Replace/);
+   const arImport=await importPharmacyWorkbookWithHistory(userId,arBuffer,"AR 2026.xlsx",arOptions);
+   expect(arImport.summaries.filter(row=>row.created>0).map(row=>row.sheetName)).toEqual(["August"]);
+   const debts=await tx.receivable.findMany({where:{userId,deletedAt:null}});
+   expect(debts.length).toBe(2654);
+   expect(debts.some(row=>row.invoiceNo==="legacy-old")).toBe(false);
+   for(const [month,total] of [[6,2900500],[7,78935529.7],[8,484517800.85]]) {
+    expect(debts.filter(row=>row.invoiceDate!.getUTCMonth()+1===month && ["pending","overdue"].includes(row.paymentStatus!)).reduce((sum,row)=>sum+(row.netAmount??row.amount??0),0)).toBeCloseTo(total,2);
+   }
+   const keys=debts.map(row=>row.id).sort();
+   await tx.receivable.updateMany({where:{userId,deletedAt:null},data:{deletedAt:new Date(),deletedByUserId:userId}});
+   const restoredAr=await importPharmacyWorkbookWithHistory(userId,arBuffer,"AR 2026.xlsx",arOptions);
+   expect((await tx.receivable.findMany({where:{userId,deletedAt:null},select:{id:true}})).map(row=>row.id).sort()).toEqual(keys);
+   expect((await tx.pharmacyImportBatch.findUniqueOrThrow({where:{id:restoredAr.batchId}})).restoredCount).toBe(2654);
+   const identicalAr=await importPharmacyWorkbookWithHistory(userId,arBuffer,"AR 2026.xlsx",arOptions);
+   expect(await tx.pharmacyImportChange.count({where:{batchId:identicalAr.batchId}})).toBe(0);
+   // A truncated older snapshot is rejected without changing the active data.
+   const olderBook=XLSX.read(arBuffer,{type:"buffer"});delete olderBook.Sheets.August;olderBook.SheetNames=olderBook.SheetNames.filter(name=>name!=="August");
+   await expect(importPharmacyWorkbookWithHistory(userId,XLSX.write(olderBook,{type:"buffer",bookType:"xlsx"}),"AR 2026.xlsx",arOptions)).rejects.toThrow(/newer/);
+   expect(await tx.receivable.count({where:{userId,deletedAt:null}})).toBe(2654);
+   // Actual MA EI monthly files cross calendar boundaries; replacing July
+   // must retain the June and August reporting periods.
+   for(const month of ["june","july","August"]) await importPharmacyWorkbookWithHistory(userId,readFileSync(`data-files/02-sales/${month} sales by items detail.xlsx`),`${month} sales by items detail.xlsx`,{onlyKind:"sales_maei",replaceSales:true});
+   const maeiBefore=await tx.salesLine.findMany({where:{userId,channel:"MAEI",deletedAt:null},select:{id:true,amount:true,saleDate:true}});
+   expect(maeiBefore).toHaveLength(2458);
+   for(const [month,total] of [[6,434273577],[7,431056060],[8,357585391]]) expect(maeiBefore.filter(row=>row.saleDate!.getUTCMonth()+1===month).reduce((sum,row)=>sum+(row.amount??0),0)).toBeCloseTo(total,2);
+   await importPharmacyWorkbookWithHistory(userId,readFileSync("data-files/02-sales/july sales by items detail.xlsx"),"july sales by items detail.xlsx",{onlyKind:"sales_maei",replaceSales:true});
+   expect((await tx.salesLine.findMany({where:{userId,channel:"MAEI",deletedAt:null},select:{id:true}})).map(row=>row.id).sort()).toEqual(maeiBefore.map(row=>row.id).sort());
    throw rollback;
-  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable,timeout:120000});
+  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable,timeout:180000});
  }catch(error){if(error!==rollback)throw error;}finally{await client.$disconnect();await pool.end();}
-},120000);
+},180000);

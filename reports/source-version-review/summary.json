@@ -1,0 +1,255 @@
+{
+  "mode": "Local source preview only; no database changes",
+  "sales": [
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "iStock",
+      "channel": "ISTOCK",
+      "month": "2026-06",
+      "from": "2026-06-01",
+      "to": "2026-06-30",
+      "records": 1395,
+      "amount": 551893415
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAIL",
+      "channel": "MAEI",
+      "month": "2026-05",
+      "from": "2026-05-30",
+      "to": "2026-06-29",
+      "records": 94,
+      "amount": 72414167
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAIL",
+      "channel": "MAEI",
+      "month": "2026-06",
+      "from": "2026-05-30",
+      "to": "2026-06-29",
+      "records": 732,
+      "amount": 318611283
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "Mega Sale By Items By Detail",
+      "channel": "MEGA",
+      "month": "2026-06",
+      "from": "2026-06-01",
+      "to": "2026-06-30",
+      "records": 1067,
+      "amount": 600303480.11
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "iStock",
+      "channel": "ISTOCK",
+      "month": "2026-07",
+      "from": "2026-07-01",
+      "to": "2026-07-31",
+      "records": 1485,
+      "amount": 552165626
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "MA EI SALE PRODUCT",
+      "channel": "MAEI",
+      "month": "2026-06",
+      "from": "2026-06-30",
+      "to": "2026-07-30",
+      "records": 149,
+      "amount": 115662294
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "MA EI SALE PRODUCT",
+      "channel": "MAEI",
+      "month": "2026-07",
+      "from": "2026-06-30",
+      "to": "2026-07-30",
+      "records": 645,
+      "amount": 355107365
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "Mega Sale By Detail By Items",
+      "channel": "MEGA",
+      "month": "2026-07",
+      "from": "2026-07-01",
+      "to": "2026-07-31",
+      "records": 983,
+      "amount": 695848887.7400001
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "iStock",
+      "channel": "ISTOCK",
+      "month": "2026-08",
+      "from": "2026-08-01",
+      "to": "2026-08-31",
+      "records": 1511,
+      "amount": 602353834
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "Mega Sale By Details By Item",
+      "channel": "MEGA",
+      "month": "2026-08",
+      "from": "2026-08-01",
+      "to": "2026-08-31",
+      "records": 1141,
+      "amount": 669843714.8000001
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAILS",
+      "channel": "MAEI",
+      "month": "2026-07",
+      "from": "2026-07-31",
+      "to": "2026-08-30",
+      "records": 119,
+      "amount": 75948695
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAILS",
+      "channel": "MAEI",
+      "month": "2026-08",
+      "from": "2026-07-31",
+      "to": "2026-08-30",
+      "records": 719,
+      "amount": 357585391
+    }
+  ],
+  "ar": [
+    {
+      "snapshot": "2026-08",
+      "sheet": "August",
+      "invoiceMonth": "2025-04",
+      "records": 1,
+      "amount": 3046764,
+      "missingInvoiceNumbers": 1
+    },
+    {
+      "snapshot": "2026-08",
+      "sheet": "August",
+      "invoiceMonth": "2025-05",
+      "records": 1,
+      "amount": 1708000,
+      "missingInvoiceNumbers": 0
+    },
+    {
+      "snapshot": "2026-08",
+      "sheet": "August",
+      "invoiceMonth": "2026-05",
+      "records": 4,
+      "amount": 1367986,
+      "missingInvoiceNumbers": 1
+    },
+    {
+      "snapshot": "2026-08",
+      "sheet": "August",
+      "invoiceMonth": "2026-06",
+      "records": 8,
+      "amount": 2900500,
+      "missingInvoiceNumbers": 0
+    },
+    {
+      "snapshot": "2026-08",
+      "sheet": "August",
+      "invoiceMonth": "2026-07",
+      "records": 123,
+      "amount": 78935529.7,
+      "missingInvoiceNumbers": 1
+    },
+    {
+      "snapshot": "2026-08",
+      "sheet": "August",
+      "invoiceMonth": "2026-08",
+      "records": 777,
+      "amount": 484517800.8499997,
+      "missingInvoiceNumbers": 18
+    }
+  ],
+  "arSnapshot": {
+    "period": "2026-08",
+    "sheet": "August",
+    "records": 2654,
+    "missingInvoiceNumbers": 60
+  },
+  "differences": [
+    {
+      "channel": "ISTOCK",
+      "month": "2026-06",
+      "monthlyFileAmount": 551893415,
+      "consolidatedAmount": 551893415,
+      "difference": 0,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "ISTOCK",
+      "month": "2026-07",
+      "monthlyFileAmount": 552165626,
+      "consolidatedAmount": 552165626,
+      "difference": 0,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "ISTOCK",
+      "month": "2026-08",
+      "monthlyFileAmount": 602353834,
+      "consolidatedAmount": 602646604,
+      "difference": 292770,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "MEGA",
+      "month": "2026-06",
+      "monthlyFileAmount": 600303480.11,
+      "consolidatedAmount": 600303480.11,
+      "difference": 0,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "MEGA",
+      "month": "2026-07",
+      "monthlyFileAmount": 695848887.7400001,
+      "consolidatedAmount": 695848887.7400001,
+      "difference": 0,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "MEGA",
+      "month": "2026-08",
+      "monthlyFileAmount": 669843714.8000001,
+      "consolidatedAmount": 669843714.8000001,
+      "difference": 0,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "MAEI",
+      "month": "2026-06",
+      "monthlyFileAmount": 434273577,
+      "consolidatedAmount": 434273577,
+      "difference": 0,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "MAEI",
+      "month": "2026-07",
+      "monthlyFileAmount": 431056060,
+      "consolidatedAmount": 425745440,
+      "difference": -5310620,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    },
+    {
+      "channel": "MAEI",
+      "month": "2026-08",
+      "monthlyFileAmount": 357585391,
+      "consolidatedAmount": 467482352,
+      "difference": 109896961,
+      "decision": "Keep separate; explicit monthly source replacement required. Consolidated multi-month imports are blocked."
+    }
+  ]
+}
