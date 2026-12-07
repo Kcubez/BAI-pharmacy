@@ -1454,6 +1454,8 @@ async function processFileInBackground({
 
       const summaries = await importPharmacyWorkbook(settings.userId, downloadedBuffer, fileInfo.fileName, {
         asOf: new Date(),
+        source: "telegram",
+        uploadedByName: "Telegram bot upload",
       });
       const created = summaries.reduce((total, summary) => total + summary.created, 0);
       const updated = summaries.reduce((total, summary) => total + summary.updated, 0);

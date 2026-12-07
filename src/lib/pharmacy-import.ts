@@ -1,6 +1,6 @@
 import { companyEvidenceFromSheets, confirmedProductCompany, createCompanyMatcher, isStockArtifact } from "@/lib/pharmacy-product-company";
 import * as XLSX from "xlsx";
-import { prisma } from "@/lib/prisma";
+import { pharmacyImportDb, importWrite, auditPharmacyImport } from "@/lib/pharmacy-import-audit";
 import { Prisma } from "@/generated/prisma/client";
 import { parseExcelDate } from "@/lib/demand-parser";
 import { restoreData } from "@/lib/soft-delete";
@@ -34,6 +34,7 @@ export type PharmaSheetKind =
   | "receivable"
   | "sales_maei"
   | "sales_mega"
+  | "sales_istock"
   | "movement"
   | "minmax"
   | "expiry"
@@ -53,10 +54,18 @@ export interface SheetRef {
  *  Some sheets (MA EI) have title/blank rows above the header, so the first
  *  row containing a known anchor column is used as the header. */
 export function readPharmacyWorkbook(fileBuffer: Buffer): SheetRef[] {
-  const workbook = XLSX.read(fileBuffer, { type: "buffer", cellDates: true });
+  // Keep Excel serial dates: XLSX's Date conversion depends on host timezone
+  // and can move June 1 into May 31. parseExcelDate handles serials in UTC.
+  const workbook = XLSX.read(fileBuffer, { type: "buffer", cellDates: false, cellNF: true });
   const out: SheetRef[] = [];
   for (const sheetName of workbook.SheetNames) {
     const ws = workbook.Sheets[sheetName];
+    if (workbook.Workbook?.WBProps?.date1904) {
+      for (const address of Object.keys(ws)) {
+        const cell = ws[address];
+        if (!address.startsWith("!") && cell?.t === "n" && typeof cell.v === "number" && cell.z && XLSX.SSF.is_date(String(cell.z))) cell.v += 1462;
+      }
+    }
     const grid = XLSX.utils.sheet_to_json<unknown[]>(ws, {
       header: 1,
       raw: true,
@@ -141,6 +150,10 @@ export function detectPharmaSheetKind(sheet: SheetRef): PharmaSheetKind {
   if (name.startsWith("ma ei")) return "sales_maei";
   if (name.startsWith("mega")) return "sales_mega";
 
+  if (!/return/.test(sheet.titleHint) && h.includes("category") && h.includes("code")
+      && h.includes("description") && h.includes("date") && h.includes("amount")
+      && (h.includes("invoice no.") || h.includes("invoice no"))) return "sales_istock";
+
   // Header-based fallback.
   if (h.includes("po number") && h.includes("quantity ordered")) return "po";
   if (h.includes("invoice number") && h.includes("credit term")) return "invoice";
@@ -165,8 +178,7 @@ export function detectPharmaSheetKind(sheet: SheetRef): PharmaSheetKind {
   }
   if (h.includes("max") && h.includes("min")) return "minmax";
   if (h.includes("sale price") && h.includes("code") && h.includes("date")) {
-    // Same columns as the iStock Sales History report — only ReturnIn
-    // History is returns; sales history stays skipped (MA EI/Mega cover it).
+    // Return-in exports are separate from the category/invoice sales layout.
     return /return/.test(sheet.titleHint) ? "returns" : "unknown";
   }
   return "unknown";
@@ -208,7 +220,7 @@ async function resolveSupplierId(
   const cached = ctx.supplierCache.get(nameNormalized);
   if (cached !== undefined) return cached;
   const display = String(name ?? "").trim();
-  const row = await prisma.supplier.upsert({
+  const row = await pharmacyImportDb().supplier.upsert({
     where: { userId_nameNormalized: { userId: ctx.userId, nameNormalized } },
     update: {
       ...(extra?.creditTermDays != null ? { creditTermDays: extra.creditTermDays } : {}),
@@ -240,7 +252,7 @@ async function resolveProductId(
   if (!itemCodeNormalized || isStockArtifact(itemCode, itemName)) return null;
   const cached = ctx.productCache.get(itemCodeNormalized);
   if (cached !== undefined) return cached;
-  const row = await prisma.pharmaProduct.upsert({
+  const row = await pharmacyImportDb().pharmaProduct.upsert({
     where: { userId_itemCodeNormalized: { userId: ctx.userId, itemCodeNormalized } },
     update: {
       ...(itemName ? { itemName: String(itemName).trim() } : {}),
@@ -282,7 +294,7 @@ async function bulkEnsureProducts(
   const toCreate = [];
   for (let i = 0; i < codes.length; i += 1000) {
     const chunk = codes.slice(i, i + 1000);
-    const found = await prisma.pharmaProduct.findMany({
+    const found = await pharmacyImportDb().pharmaProduct.findMany({
       where: { userId: ctx.userId, itemCodeNormalized: { in: chunk } },
       select: { id: true, itemCodeNormalized: true },
     });
@@ -303,7 +315,7 @@ async function bulkEnsureProducts(
     }
   }
   for (let i = 0; i < toCreate.length; i += 500) {
-    await prisma.pharmaProduct.createMany({
+    await pharmacyImportDb().pharmaProduct.createMany({
       data: toCreate.slice(i, i + 500),
       skipDuplicates: true,
     });
@@ -312,7 +324,7 @@ async function bulkEnsureProducts(
     // Refill cache ids for the just-created rows.
     for (let i = 0; i < codes.length; i += 1000) {
       const chunk = codes.slice(i, i + 1000);
-      const found = await prisma.pharmaProduct.findMany({
+      const found = await pharmacyImportDb().pharmaProduct.findMany({
         where: { userId: ctx.userId, itemCodeNormalized: { in: chunk } },
         select: { id: true, itemCodeNormalized: true },
       });
@@ -349,7 +361,7 @@ async function bulkEnrichProducts(
     const values = Prisma.join(
       chunk.map((r) => Prisma.sql`(${r.id}::TEXT, ${r.name}::TEXT, ${r.principal}::TEXT, ${r.unitPrice}::DOUBLE PRECISION)`),
     );
-    n += await prisma.$executeRaw`
+    n += await pharmacyImportDb().$executeRaw`
       UPDATE pharma_product AS p SET
         item_name = v.name,
         principal = COALESCE(v.principal, p.principal),
@@ -379,7 +391,7 @@ async function prewarmCaches(
   if (supKeys.length > 0) {
     for (let i = 0; i < supKeys.length; i += 1000) {
       const chunk = supKeys.slice(i, i + 1000);
-      const rows = await prisma.supplier.findMany({
+      const rows = await pharmacyImportDb().supplier.findMany({
         where: { userId: ctx.userId, nameNormalized: { in: chunk } },
         select: { id: true, nameNormalized: true },
       });
@@ -392,7 +404,7 @@ async function prewarmCaches(
   if (codeKeys.length > 0) {
     for (let i = 0; i < codeKeys.length; i += 1000) {
       const chunk = codeKeys.slice(i, i + 1000);
-      const rows = await prisma.pharmaProduct.findMany({
+      const rows = await pharmacyImportDb().pharmaProduct.findMany({
         where: { userId: ctx.userId, itemCodeNormalized: { in: chunk } },
         select: { id: true, itemCodeNormalized: true },
       });
@@ -643,7 +655,7 @@ export function parseReceivableSheet(sheet: SheetRef, userId: string): ParsedRec
 
 export interface ParsedSale {
   importKey: string;
-  channel: "MAEI" | "MEGA";
+  channel: "MAEI" | "MEGA" | "ISTOCK";
   saleDate: Date | null;
   customerName: string | null;
   refNo: string | null;
@@ -688,15 +700,16 @@ export function parseMaEiSheet(sheet: SheetRef, userId: string): ParsedSale[] {
 }
 
 export function parseMegaSheet(sheet: SheetRef, userId: string): ParsedSale[] {
-  return sheet.rows.flatMap((row, idx) => {
+  const lines = sheet.rows.flatMap((row, idx) => {
     const get = makeRowAccessor(row);
-    const orderNo = get("order no") ? String(get("order no")).trim() : null;
+    const orderNo = get("order no", "invoice no", "invoice no.") != null ? String(get("order no", "invoice no", "invoice no.")).trim() : null;
     const itemCode = get("item code") ? String(get("item code")).trim() : null;
     if (!orderNo && !itemCode) return [];
     return [
       {
         importKey: `ph:sale-mega:${userId}:${orderNo ?? `row${idx}`}:${itemCode ?? "noline"}`,
         channel: "MEGA" as const,
+        bonusLine: (toNumber(get("ordered qty")) ?? 0) === 0 && (toNumber(get("bonus qty")) ?? 0) > 0,
         saleDate: parseExcelDate(get("order date")),
         customerName: get("customer name") ? String(get("customer name")).trim() : null,
         refNo: orderNo,
@@ -712,6 +725,42 @@ export function parseMegaSheet(sheet: SheetRef, userId: string): ParsedSale[] {
         tspArea: null,
       },
     ];
+  });
+  const groups = new Map<string, typeof lines>();
+  for (const row of lines) {
+    const group = groups.get(row.importKey) ?? [];
+    group.push(row); groups.set(row.importKey, group);
+  }
+  return [...groups.values()].flatMap(group => {
+    const ordered = [...group.filter(row => !row.bonusLine), ...group.filter(row => row.bonusLine)];
+    let sale = 0, bonus = 0;
+    return ordered.map((line,index) => {
+      const { bonusLine, ...row } = line;
+      const sequence = bonusLine ? ++bonus : ++sale;
+      return { ...row, importKey: index === 0 ? row.importKey : `${row.importKey}:line:${bonusLine ? "bonus" : "sale"}:${sequence}` };
+    });
+  });
+}
+
+export function parseIStockSalesSheet(sheet: SheetRef, userId: string): ParsedSale[] {
+  const occurrences = new Map<string,number>();
+  return sheet.rows.flatMap(row => {
+    const get = makeRowAccessor(row);
+    const itemCode = normalizeCode(get("code"));
+    const itemName = String(get("description") ?? "").trim();
+    const saleDate = parseExcelDate(get("date"));
+    if (isIStockGroupRow(itemCode,itemName) || !saleDate || !Number.isFinite(saleDate.getTime())) return [];
+    const customerName = String(get("customer name") ?? "").trim() || null;
+    const refNo = String(get("invoice no.","invoice no") ?? "").trim() || null;
+    const principal = String(get("category") ?? "").trim() || null;
+    const base = `ph:sale-istock:${userId}:${saleDate.toISOString().slice(0,10)}:${normalizeName(principal) ?? "unknown"}:${refNo ?? `customer:${normalizeName(customerName) ?? "unknown"}`}:${itemCode}`;
+    const occurrence = (occurrences.get(base) ?? 0) + 1; occurrences.set(base,occurrence);
+    const discount = get("type");
+    return [{importKey:occurrence===1 ? base : `${base}:line:${occurrence}`,channel:"ISTOCK" as const,
+      saleDate,customerName,refNo,itemCode,itemName,saleQty:toNumber(get("qty")),
+      focQty:null,returnQty:toNumber(get("return qty")),unitPrice:toNumber(get("sale price")),
+      amount:toNumber(get("amount")),discountRate:typeof discount==="number" || /%/.test(String(discount ?? "")) ? toRate(discount) : null,
+      principal,tspArea:null}];
   });
 }
 
@@ -980,12 +1029,12 @@ function opsFor<TCreate, TUpdate>(userId: string, delegate: {
       for (let i = 0; i < rows.length; i += 500) {
         const chunk = rows.slice(i, i + 500);
         if (chunk.length === 0) break;
-        n += (await delegate.createMany({ data: chunk, skipDuplicates: true })).count;
+        n += (await importWrite(() => delegate.createMany({ data: chunk, skipDuplicates: true }))).count;
       }
       return n;
     },
     updateOne: async (id: string, data: TUpdate) => {
-      await delegate.update({ where: { id }, data });
+      await importWrite(() => delegate.update({ where: { id }, data }));
     },
   };
 }
@@ -1065,7 +1114,7 @@ export async function importPOSheet(
     });
   }
   return bulkWrite(ctx, "po", rows.length, entries,
-    opsFor(userId, prisma.purchaseOrder));
+    opsFor(userId, pharmacyImportDb().purchaseOrder));
 }
 
 export async function importInvoiceSheet(
@@ -1112,7 +1161,7 @@ export async function importInvoiceSheet(
     });
   }
   return bulkWrite(ctx, "invoice", rows.length, entries,
-    opsFor(userId, prisma.purchaseInvoice));
+    opsFor(userId, pharmacyImportDb().purchaseInvoice));
 }
 
 export async function importPriceListSheet(
@@ -1138,7 +1187,7 @@ export async function importPriceListSheet(
   for (let i = 0; i < keys.length; i += 1000) {
     const chunk = keys.slice(i, i + 1000);
     if (!chunk.length) break;
-    const found = await prisma.pharmaProduct.findMany({
+    const found = await pharmacyImportDb().pharmaProduct.findMany({
       where: { userId, itemCodeNormalized: { in: chunk } },
       select: { itemCodeNormalized: true },
     });
@@ -1186,7 +1235,7 @@ export async function importStockSheet(
     });
   }
   return bulkWrite(ctx, "stock", rows.length, entries,
-    opsFor(userId, prisma.stockSnapshot));
+    opsFor(userId, pharmacyImportDb().stockSnapshot));
 }
 
 export async function importReceivableSheet(
@@ -1207,7 +1256,7 @@ export async function importReceivableSheet(
   const incomingKey = periodKey(incomingPeriod);
   const existing = new Map<string, { sourceSheet: string | null; sourceFileName: string | null; deletedAt: Date | null }>();
   for (let i = 0; i < parsedRows.length; i += 1000) {
-    const found = await prisma.receivable.findMany({
+    const found = await pharmacyImportDb().receivable.findMany({
       where: { userId, importKey: { in: parsedRows.slice(i, i + 1000).map(row => row.importKey) } },
       select: { importKey: true, sourceSheet: true, sourceFileName: true, deletedAt: true },
     });
@@ -1249,7 +1298,7 @@ export async function importReceivableSheet(
     });
   }
   const result = await bulkWrite(ctx, "receivable", rows.length, entries,
-    opsFor(userId, prisma.receivable));
+    opsFor(userId, pharmacyImportDb().receivable));
   result.total = parsedRows.length;
   result.skipped += parsedRows.length - rows.length;
   return result;
@@ -1259,10 +1308,10 @@ export async function importSalesSheet(
   userId: string,
   sheet: SheetRef,
   sourceFileName: string,
-  channel: "MAEI" | "MEGA",
+  channel: "MAEI" | "MEGA" | "ISTOCK",
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
-  const rows = channel === "MAEI" ? parseMaEiSheet(sheet, userId) : parseMegaSheet(sheet, userId);
+  const rows = channel === "MAEI" ? parseMaEiSheet(sheet, userId) : channel === "MEGA" ? parseMegaSheet(sheet, userId) : parseIStockSalesSheet(sheet,userId);
   const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
   await bulkEnsureProducts(
     ctx,
@@ -1290,10 +1339,10 @@ export async function importSalesSheet(
   }
   return bulkWrite(
     ctx,
-    channel === "MAEI" ? "sales_maei" : "sales_mega",
+    channel === "MAEI" ? "sales_maei" : channel === "MEGA" ? "sales_mega" : "sales_istock",
     rows.length,
     entries,
-    opsFor(userId, prisma.salesLine),
+    opsFor(userId, pharmacyImportDb().salesLine),
   );
 }
 
@@ -1310,7 +1359,7 @@ async function bulkSetMinMax(
     const values = Prisma.join(
       chunk.map((r) => Prisma.sql`(${r.id}::TEXT, ${r.minQty}::DOUBLE PRECISION, ${r.maxQty}::DOUBLE PRECISION)`),
     );
-    n += await prisma.$executeRaw`
+    n += await pharmacyImportDb().$executeRaw`
       UPDATE pharma_product AS p SET
         min_qty = v.min_qty,
         max_qty = v.max_qty,
@@ -1356,7 +1405,7 @@ export async function importMovementSheet(
     });
   }
   return bulkWrite(ctx, "movement", rows.length, entries,
-    opsFor(userId, prisma.stockMovement));
+    opsFor(userId, pharmacyImportDb().stockMovement));
 }
 
 export async function importMinMaxSheet(
@@ -1414,7 +1463,7 @@ export async function importExpirySheet(
     });
   }
   return bulkWrite(ctx, "expiry", rows.length, entries,
-    opsFor(userId, prisma.expiryLot));
+    opsFor(userId, pharmacyImportDb().expiryLot));
 }
 
 export async function importReturnsSheet(
@@ -1444,7 +1493,7 @@ export async function importReturnsSheet(
     });
   }
   return bulkWrite(ctx, "returns", rows.length, entries,
-    opsFor(userId, prisma.stockReturn));
+    opsFor(userId, pharmacyImportDb().stockReturn));
 }
 
 export async function importStoreInSheet(
@@ -1470,7 +1519,7 @@ export async function importStoreInSheet(
     });
   }
   return bulkWrite(ctx, "storein", rows.length, entries,
-    opsFor(userId, prisma.storeInLot));
+    opsFor(userId, pharmacyImportDb().storeInLot));
 }
 
 const MONTH_NAMES = [
@@ -1501,7 +1550,7 @@ export function detectStockPeriod(
 }
 
 /** Route every sheet of an uploaded workbook to the right importer. */
-export async function importPharmacyWorkbook(
+async function importPharmacyWorkbookContents(
   userId: string,
   fileBuffer: Buffer,
   sourceFileName: string,
@@ -1556,6 +1605,9 @@ export async function importPharmacyWorkbook(
       case "sales_mega":
         await push(importSalesSheet(userId, sheet, sourceFileName, "MEGA", { overwrite }));
         break;
+      case "sales_istock":
+        await push(importSalesSheet(userId, sheet, sourceFileName, "ISTOCK", { overwrite }));
+        break;
       case "movement": {
         const period = detectStockPeriod(sheet.sheetName, sourceFileName, opts);
         if (period) {
@@ -1584,7 +1636,7 @@ export async function importPharmacyWorkbook(
     }
   }
   // Reconcile missing companies after every upload, independent of file order.
-  const products = await prisma.pharmaProduct.findMany({
+  const products = await pharmacyImportDb().pharmaProduct.findMany({
     where: { userId, deletedAt: null },
     select: { id: true, itemCode: true, itemName: true, principal: true },
   });
@@ -1598,10 +1650,27 @@ export async function importPharmacyWorkbook(
     if ((!confirmed && product.principal?.trim()) || isStockArtifact(product.itemCode, product.itemName)) continue;
     const result = match(product);
     if (!result.company || product.principal === result.company) continue;
-    await prisma.pharmaProduct.updateMany({
+    await pharmacyImportDb().pharmaProduct.updateMany({
       where: { id: product.id, userId, deletedAt: null, ...(confirmed ? { principal: product.principal } : { OR: [{ principal: null }, { principal: "" }] }) },
       data: { principal: result.company },
     });
   }
   return summaries;
+}
+
+
+export type PharmacyWorkbookOptions = {
+  stockYear?: number; stockMonth?: number; asOf?: Date; overwrite?: boolean; onlyKind?: PharmaSheetKind;
+  source?: "dashboard" | "telegram"; uploadedByName?: string;
+};
+
+export async function importPharmacyWorkbookWithHistory(userId: string, fileBuffer: Buffer, sourceFileName: string, opts: PharmacyWorkbookOptions = {}) {
+  // Parsing before the transaction rejects malformed workbooks without taking a lock.
+  readPharmacyWorkbook(fileBuffer);
+  return auditPharmacyImport(userId, fileBuffer, sourceFileName, opts,
+    () => importPharmacyWorkbookContents(userId, fileBuffer, sourceFileName, opts));
+}
+
+export async function importPharmacyWorkbook(userId: string, fileBuffer: Buffer, sourceFileName: string, opts: PharmacyWorkbookOptions = {}) {
+  return (await importPharmacyWorkbookWithHistory(userId, fileBuffer, sourceFileName, opts)).summaries;
 }

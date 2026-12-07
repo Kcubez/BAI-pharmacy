@@ -10,8 +10,11 @@ const globalForPrisma = globalThis as unknown as {
 const pool = globalForPrisma.prismaPool ?? new Pool({ connectionString, connectionTimeoutMillis: 10_000 });
 const adapter = new PrismaPg(pool);
 
+// A dev server can survive Prisma regeneration. Reuse its client only when
+// it has the new audit delegates; retain the existing pg pool for in-flight work.
+const cachedPrisma = globalForPrisma.prisma;
 export const prisma =
-  globalForPrisma.prisma ??
+  (cachedPrisma?.pharmacyImportBatch && cachedPrisma.pharmacyImportChange ? cachedPrisma : undefined) ??
   new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],

@@ -1,6 +1,7 @@
+import { ImportBusyError } from "@/lib/pharmacy-import-audit";
 import { auth } from "@/lib/auth";
 import { isFileTooLarge, isSpreadsheetFile } from "@/lib/demand-parser";
-import { importPharmacyWorkbook } from "@/lib/pharmacy-import";
+import { importPharmacyWorkbookWithHistory } from "@/lib/pharmacy-import";
 import { pharmacyImportSchema } from "@/lib/validations";
 import { bumpCacheVersion, checkRateLimit, publishEvent } from "@/lib/upstash";
 import { NextRequest, NextResponse } from "next/server";
@@ -46,23 +47,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: "Too many imports — please wait a minute and retry." }, { status: 429 });
   }
   try {
-    const summaries = await importPharmacyWorkbook(session.user.id, buffer, file.name, {
+    const { summaries, batchId } = await importPharmacyWorkbookWithHistory(session.user.id, buffer, file.name, {
       stockYear,
       stockMonth,
       overwrite,
       onlyKind,
       asOf: new Date(),
+      source: "dashboard",
+      uploadedByName: session.user.name,
     });
     const created = summaries.reduce((s, x) => s + x.created, 0);
     const updated = summaries.reduce((s, x) => s + x.updated, 0);
     // Fresh data: bust the API cache and notify live dashboards.
     await bumpCacheVersion("pharmacy", session.user.id);
     await publishEvent(session.user.id, "pharmacy");
-    return NextResponse.json({ fileName: file.name, created, updated, sheets: summaries });
+    return NextResponse.json({ fileName: file.name, batchId, created, updated, sheets: summaries });
   } catch (e) {
     return NextResponse.json(
       { message: `Import failed: ${(e as Error).message}` },
-      { status: 500 },
+      { status: e instanceof ImportBusyError ? 409 : 500 },
     );
   }
 }

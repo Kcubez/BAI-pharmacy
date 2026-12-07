@@ -4,17 +4,19 @@ import { useDateFilter } from "@/hooks/use-date-filter";
 
 const navigation = vi.hoisted(() => ({
   params: new URLSearchParams(),
+  pathname: "/inventory",
   router: { replace: vi.fn() },
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => navigation.router,
-  usePathname: () => "/pharmacy/inventory",
+  usePathname: () => navigation.pathname,
   useSearchParams: () => navigation.params,
 }));
 
 afterEach(cleanup);
 
 beforeEach(() => {
+  navigation.pathname = "/inventory";
   sessionStorage.clear();
   navigation.params = new URLSearchParams("period=month&year=2026&month=10");
 });
@@ -61,4 +63,28 @@ it("invoice range changes preserve the independently selected as-of date", async
  const url=new URL(navigation.router.replace.mock.calls.at(-1)![0],"http://localhost");
  expect(url.searchParams.get("asOf")).toBe("2026-08-15");
  expect(url.searchParams.get("company")).toBe("zifam");expect(url.searchParams.get("ar-page")).toBe("3");
+});
+
+it("preserves a cutoff committed after the router search snapshot",async()=>{
+ navigation.params=new URLSearchParams("period=overall&company=zifam");
+ window.history.replaceState(null,"","/inventory?period=overall&company=zifam&asOf=2026-08-31");
+ const {result}=renderHook(()=>useDateFilter("ar"));
+ await waitFor(()=>expect(result.current.isReady).toBe(true));
+ result.current.updatePeriod({period:"month",year:2026,month:7});
+ const url=new URL(navigation.router.replace.mock.calls.at(-1)![0],"http://localhost");
+ expect(url.searchParams.get("asOf")).toBe("2026-08-31");
+ window.history.replaceState(null,"","/");
+});
+
+it("uses native pharmacy navigation while preserving the independent cutoff",async()=>{
+ navigation.pathname="/pharmacy/ar";
+ navigation.params=new URLSearchParams("period=overall&company=zifam");
+ window.history.replaceState(null,"","/pharmacy/ar?period=overall&company=zifam&asOf=2026-08-31");
+ const {result}=renderHook(()=>useDateFilter("ar"));
+ await waitFor(()=>expect(result.current.isReady).toBe(true));
+ result.current.updatePeriod({period:"month",year:2026,month:7});
+ const params=new URLSearchParams(window.location.search);
+ expect(params.get("asOf")).toBe("2026-08-31");expect(params.get("month")).toBe("7");
+ expect(navigation.router.replace).not.toHaveBeenCalled();
+ window.history.replaceState(null,"","/");
 });

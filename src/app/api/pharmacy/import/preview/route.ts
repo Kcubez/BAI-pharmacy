@@ -7,6 +7,7 @@ import {
   parseInvoiceSheet,
   parseMaEiSheet,
   parseMegaSheet,
+  parseIStockSalesSheet,
   parseMinMaxSheet,
   parseMovementSheet,
   parsePOSheet,
@@ -94,6 +95,8 @@ export async function POST(req: NextRequest) {
             return { sheetName: sheet.sheetName, kind, rows: parseMaEiSheet(sheet, session.user.id).length };
           case "sales_mega":
             return { sheetName: sheet.sheetName, kind, rows: parseMegaSheet(sheet, session.user.id).length };
+          case "sales_istock":
+            return { sheetName: sheet.sheetName, kind, rows: parseIStockSalesSheet(sheet, session.user.id).length, note: "Sales History by customer / Category company mapping" };
           default:
             return { sheetName: sheet.sheetName, kind: "unknown" as const, rows: sheet.rows.length, note: "Skip မယ် (Weekly splits / Ledger / Aging summary)" };
         }

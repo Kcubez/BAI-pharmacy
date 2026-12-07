@@ -5,10 +5,10 @@ import { toast } from "sonner";
 
 export const pharmacyKeys = {
   all: ["pharmacy"] as const,
-  overview: (period: string, company = "") => [...pharmacyKeys.all, "overview-company-v2", period, company] as const,
+  overview: (period: string, company = "") => [...pharmacyKeys.all, "overview-company-v4", period, company] as const,
   sales: (period: string, company = "") => [...pharmacyKeys.all, "sales-company-v2", period, company] as const,
   ar: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "ar", period, page, limit] as const,
-  inventory: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "inventory", period, page, limit] as const,
+  inventory: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "inventory-planning-v1", period, page, limit] as const,
   payables: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "payables", period, page, limit] as const,
   team: (period: string) => [...pharmacyKeys.all, "team", period] as const,
   resetPreview: () => [...pharmacyKeys.all, "reset-preview"] as const,
@@ -38,6 +38,7 @@ export interface PharmaAlert {
 }
 
 export interface CompanyHealth {
+  hasActivity?: boolean;
   company: string;
   sales: number;
   prevSales: number;
@@ -46,6 +47,7 @@ export interface CompanyHealth {
 }
 
 export interface PharmacyOverview {
+  sourceContext?: {reportAt:string};
   company?: string;
   targetScope?: "unavailable" | "workspace";
   hasData: boolean;
@@ -65,7 +67,7 @@ export interface PharmacyOverview {
   purchases: { total: number; invoices: number; target: number | null; kpi: PharmaKpi };
   ar: { available: boolean; asOf: string; dataPeriod?: string | null; outstanding: number; overdue: number; openCount: number; limit: number | null; kpi: PharmaKpi };
   ap: { available: boolean; asOf: string; outstanding: number; overdue: number; openCount: number; limit: number | null; kpi: PharmaKpi };
-  stock: { period?: string | null; asOf?: string; value: number; skus: number; stockout?: number; expiring90?: number };
+  stock: { period?: string | null; asOf?: string; value: number; skus: number; stockout?: number; expiring90?: number; expiring180?: number };
   cash: { net: number; label: string };
   alerts?: PharmaAlert[];
   companyHealth?: CompanyHealth[];
@@ -125,6 +127,7 @@ export interface PharmacyInventoryRow {
   unitPrice: number | null;
   amount: number | null;
   avgDailySales: number;
+  planningDailySales?: number;
   coverDays: number | null;
   lastSale: string | null;
   flag: "stockout" | "low" | "overstock" | "slow" | "ok";
@@ -132,9 +135,13 @@ export interface PharmacyInventoryRow {
   minQty?: number | null;
   maxQty?: number | null;
   principal?: string | null;
+  sourceFileName?: string | null;
+  slowMoving?: boolean;
 }
 
 export interface ExpiryRow {
+  id?: string;
+  sourceFileName?: string | null;
   itemCode: string;
   itemName: string | null;
   expDate: string | null;
@@ -147,8 +154,9 @@ export interface ExpiryRow {
 }
 
 export interface PharmacyInventory {
+  asOf?: string;
   total: number;
-  totals: { stockPeriod?: string | null; skus: number; value: number; stockout: number; belowMin?: number; overstock: number; slow: number; reorder: number; expired?: number; expiring90?: number };
+  totals: { stockPeriod?: string | null; skus: number; value: number; stockout: number; belowMin?: number; overstock: number; slow: number; reorder: number; expired?: number; expiring90?: number; expiring180?: number };
   page: number;
   limit: number;
   filteredTotals?: { stockout: number; belowMin: number; overstock: number; slow: number; reorder: number };
@@ -184,6 +192,10 @@ export interface PharmacyPayableRow {
   poNumber: string | null;
   invoiceDate: string | null;
   dueDate: string | null;
+  sourceFileName?: string | null;
+  sourceSheet?: string | null;
+  dueDateEstimated?: boolean;
+  creditTermDays?: number | null;
   amount: number;
   overdue?: boolean;
   dueSoon?: boolean;
@@ -192,6 +204,7 @@ export interface PharmacyPayableRow {
 }
 
 export interface PharmacyPayables {
+  asOf?: string;
   totals: { outstanding: number; overdue: number; discountAtRisk: number; openCount: number };
   bySupplier: Array<{ supplier: string; outstanding: number; overdue: number; dueSoon: number; discountAtRisk: number; invoices: number }>;
   page: number;
@@ -308,19 +321,18 @@ export function usePharmacyAr(period: string, page = 1, limit = 10, search = "",
   });
 }
 
-export function usePharmacyInventory(period: string, page = 1, limit = 10, search = "", tab = "reorder", sort = "cover", enabled = true, company = "") {
+export function usePharmacyInventory(period: string, page = 1, limit = 10, search = "", tab = "reorder", sort = "cover", enabled = true, company = "", expiryBucket = "all") {
   return useQuery({
-    queryKey: [...pharmacyKeys.inventory(period, page, limit), search, tab, sort, company] as const,
-    queryFn: ({ signal }) => getJson<PharmacyInventory>(`/api/pharmacy/inventory?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&tab=${tab}&sort=${sort}&company=${encodeURIComponent(company)}`, signal),
+    queryKey: [...pharmacyKeys.inventory(period, page, limit), "expiry-suggestions-v2", search, tab, sort, expiryBucket, company] as const,
+    queryFn: ({ signal }) => getJson<PharmacyInventory>(`/api/pharmacy/inventory?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&tab=${tab}&sort=${sort}&expiryBucket=${encodeURIComponent(expiryBucket)}&company=${encodeURIComponent(company)}`, signal),
     staleTime: 60_000,
-    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === company ? previous : undefined,
     enabled,
   });
 }
 
 export function usePharmacyPayables(period: string, page = 1, limit = 10, search = "", enabled = true, company = "") {
   return useQuery({
-    queryKey: [...pharmacyKeys.payables(period, page, limit), search, company] as const,
+    queryKey: [...pharmacyKeys.payables(period, page, limit), "calendar-due-v2", search, company] as const,
     queryFn: ({ signal }) => getJson<PharmacyPayables>(`/api/pharmacy/payables?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&company=${encodeURIComponent(company)}`, signal),
     staleTime: 30_000,
     placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === company ? previous : undefined,
@@ -336,7 +348,7 @@ export function usePharmacyImport() {
       const body = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(body.message ?? "Import failed");
       return body as {
-        fileName: string; created: number; updated: number;
+        fileName: string; batchId?: string; created: number; updated: number;
         sheets: Array<{ kind: string; sheetName: string; total: number; created: number; updated: number; skipped: number; errors: Array<{ row: number; reason: string }> }>;
       };
     },
@@ -424,5 +436,49 @@ export function useExportPharmacyAr() {
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Export failed"),
+  });
+}
+
+export function usePharmacyOrderReferences(itemCode:string,company:string) {
+ return useQuery({
+  queryKey:[...pharmacyKeys.all,"order-references",company,itemCode],
+  queryFn:({signal})=>getJson<{rows:Array<{poNumber:string;poDate:string|null;ordered:number|null;delivered:number|null;sourceFile:string|null;sourceSheet:string|null}>;hasMore:boolean;note:string}>(`/api/pharmacy/order-planning?itemCode=${encodeURIComponent(itemCode)}&company=${encodeURIComponent(company)}`,signal),
+  enabled:!!itemCode,staleTime:30000,
+ });
+}
+
+export interface PharmacyImportBatch {
+  id: string; fileName: string; source: string; uploadedByName: string | null;
+  overwrite: boolean; status: string; startedAt: string; completedAt: string | null;
+  createdCount: number; updatedCount: number; removedCount: number; restoredCount: number;
+  errorMessage: string | null;
+  summaries?: Array<{sheetName:string;kind:string;total:number;created:number;updated:number;skipped:number;errors:Array<{row:number;reason:string}>}> | null;
+}
+export interface PharmacyImportChange {
+  id: string; entity: string; recordLabel: string; kind: string; sourceSheet: string | null;
+  before: Record<string,unknown> | null; after: Record<string,unknown> | null; changedFields: string[];
+}
+export function usePharmacyImportHistory(page=1, search="", limit=10) {
+  return useQuery({
+    queryKey:[...pharmacyKeys.all,"import-history",page,search,limit],
+    queryFn:({signal})=>getJson<{batches:PharmacyImportBatch[];total:number;page:number;limit:number}>(`/api/pharmacy/import/history?page=${page}&limit=${limit}&q=${encodeURIComponent(search)}`,signal),
+    staleTime:10_000,
+    refetchInterval:query=>query.state.data?.batches.some(batch=>batch.status==="processing") ? 3000 : false,
+  });
+}
+export function usePharmacyImportChanges(batchId:string,page=1,kind="all",limit=10) {
+  return useQuery({
+    queryKey:[...pharmacyKeys.all,"import-changes",batchId,page,kind,limit],
+    queryFn:({signal})=>getJson<{batch:PharmacyImportBatch;changes:PharmacyImportChange[];total:number;page:number;limit:number}>(`/api/pharmacy/import/history?batchId=${encodeURIComponent(batchId)}&page=${page}&limit=${limit}&kind=${encodeURIComponent(kind)}`,signal),
+    enabled:Boolean(batchId),staleTime:10_000,
+    refetchInterval:query=>query.state.data?.batch.status==="processing" ? 3000 : false,
+  });
+}
+
+export function usePharmacyKpiSources(metric:import("@/lib/pharmacy-kpi-source-types").KpiSourceMetric,period:string,company:string,reportAt:string|undefined,page=1,limit=25) {
+  return useQuery({
+    queryKey:[...pharmacyKeys.all,"kpi-sources",metric,period,company,reportAt,page,limit],
+    queryFn:({signal})=>getJson<import("@/lib/pharmacy-kpi-source-types").KpiSourceReport>(`/api/pharmacy/kpi-sources?${periodQuery(period)}&metric=${metric}&company=${encodeURIComponent(company)}${reportAt?`&reportAt=${encodeURIComponent(reportAt)}`:""}&page=${page}&limit=${limit}`,signal),
+    staleTime:0,
   });
 }

@@ -1,3 +1,4 @@
+import companyMaster from "@/lib/pharmacy-company-master.json";
 import { RequestTiming } from "@/lib/request-timing";
 import { pharmacyCompanySchema, companyLabel } from "@/lib/pharmacy-company";
 import { comparisonRange, growthPercent, collectionPurchaseDifference } from "@/lib/pharmacy-calculations";
@@ -87,7 +88,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
   const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
   if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
   const company = parsedCompany.data;
-  const cacheKey = `overview-v10:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `overview-v12:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await timing.measure("data", () => cached("pharmacy", session.user.id, cacheKey, 60, async () => timing.measure("db", async () => {
     const resolved = parsePeriodParams(req.nextUrl.searchParams);
     const { start, end } = resolvePeriodRange(resolved);
@@ -161,12 +162,12 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
       prevByCo.set(k, (prevByCo.get(k) ?? 0) + Number(l.total ?? 0));
     }
     const arOverdueByCo = new Map(arOpenRows.map((row) => [row.company ?? "unknown", Number(row.overdue)]));
-    const companyHealth = [...new Set([...salesByCo.keys(), ...prevByCo.keys(), ...arOverdueByCo.keys()])]
+    const companyHealth = [...new Set([...(company ? [company] : companyMaster.map(row => row.key)), ...salesByCo.keys(), ...prevByCo.keys(), ...arOverdueByCo.keys()])]
       .map(company => {
         const total = salesByCo.get(company) ?? 0;
         const prev = prevByCo.get(company) ?? 0;
         const momPct = growthPercent(total, prev);
-        return { company: companyLabel(company), sales: total, prevSales: prev, momPct, arOverdue: arOverdueByCo.get(company) ?? 0 };
+        return { hasActivity: salesByCo.has(company) || prevByCo.has(company) || arOverdueByCo.has(company), company: companyLabel(company), sales: total, prevSales: prev, momPct, arOverdue: arOverdueByCo.get(company) ?? 0 };
       })
       .sort((a, b) => b.sales - a.sales);
 
@@ -245,6 +246,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
 
     return {
       company,
+      sourceContext: { reportAt: now.toISOString() },
       targetScope: company ? "unavailable" : "workspace",
       period: resolved.period,
       comparison: { label: comparison.label, currentStart: comparison.currentStart, currentEnd: comparison.currentEnd, previousStart: comparison.previousStart, previousEnd: comparison.previousEnd },

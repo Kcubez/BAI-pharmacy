@@ -33,6 +33,7 @@ model User {
   websiteUpdates        WebsiteUpdate[]
   businessReports       BusinessReport[]
   demandImportBatches   DemandImportBatch[]
+  pharmacyImportBatches PharmacyImportBatch[]
   telegramSenders       TelegramSender[]
   customers             Customer[]
   periodTargets         PeriodTarget[]
@@ -1135,4 +1136,48 @@ model SalesLine {
   @@index([principal])
   @@index([deletedAt])
   @@map("sales_line")
+}
+
+
+// Immutable row comparisons recorded by pharmacy uploads from this feature onward.
+model PharmacyImportBatch {
+  id             String   @id @default(cuid())
+  userId         String   @map("user_id")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName       String   @map("file_name")
+  fileHash       String   @map("file_hash")
+  source         String   @default("dashboard")
+  uploadedByName String?  @map("uploaded_by_name")
+  overwrite      Boolean  @default(false)
+  status         String   @default("processing")
+  startedAt      DateTime @default(now()) @map("started_at")
+  completedAt    DateTime? @map("completed_at")
+  summaries      Json?
+  errorMessage   String?  @map("error_message")
+  createdCount   Int      @default(0) @map("created_count")
+  updatedCount   Int      @default(0) @map("updated_count")
+  removedCount   Int      @default(0) @map("removed_count")
+  restoredCount  Int      @default(0) @map("restored_count")
+  changes        PharmacyImportChange[]
+
+  @@index([userId, startedAt])
+  @@map("pharmacy_import_batch")
+}
+
+model PharmacyImportChange {
+  id            String @id @default(cuid())
+  batchId       String @map("batch_id")
+  batch         PharmacyImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  entity        String
+  recordId      String @map("record_id")
+  recordLabel   String @map("record_label")
+  kind          String
+  sourceSheet   String? @map("source_sheet")
+  before        Json? @map("before_data")
+  after         Json? @map("after_data")
+  changedFields String[] @map("changed_fields")
+
+  @@unique([batchId, entity, recordId])
+  @@index([batchId, kind, entity])
+  @@map("pharmacy_import_change")
 }

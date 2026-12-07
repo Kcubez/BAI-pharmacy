@@ -80,3 +80,13 @@ it("returns every master company even before any records are imported", async ()
   expect(data.companies).toHaveLength(18);
   expect(data.companies.every((c: { mapped: boolean }) => c.mapped)).toBe(true);
 });
+
+it("shows every master company, including inactive companies, without inventing health",async()=>{
+ const data=await(await overview(req("overview?period=month&year=2026&month=8"))).json();
+ expect(data.companyHealth).toHaveLength(18);
+ expect(data.companyHealth.map((row:{company:string})=>row.company)).toEqual(expect.arrayContaining(master.map(row=>row.label)));
+ for(const name of ["Ashro","Maharloka","Roasis","ABC"]) expect(data.companyHealth.find((row:{company:string})=>row.company===name)).toMatchObject({hasActivity:false,sales:0,prevSales:0,arOverdue:0,momPct:null});
+ expect(data.companyHealth.find((row:{company:string})=>row.company==="Zifam").hasActivity).toBe(true);
+ const selected=await(await overview(req("overview?company=zifam"))).json();
+ expect(selected.companyHealth).toHaveLength(1);expect(selected.companyHealth[0].company).toBe("Zifam");
+});

@@ -155,7 +155,7 @@ export const pharmacyImportSchema = z.object({
   // Restrict an import/confirm to a single sheet kind (type picker).
   onlyKind: z.enum([
     "po", "invoice", "price_list", "stock", "receivable",
-    "sales_maei", "sales_mega", "movement", "minmax", "expiry", "storein", "returns",
+    "sales_maei", "sales_mega", "sales_istock", "movement", "minmax", "expiry", "storein", "returns",
   ]).optional(),
 });
 

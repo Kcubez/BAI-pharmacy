@@ -1,0 +1,219 @@
+{
+  "39": {
+    "db": {
+      "company": "NNMM",
+      "customer": "Kayay Phoo",
+      "date": "2026-06-17",
+      "amount": 150000,
+      "source": "June"
+    },
+    "augustSameInvoice": [
+      {
+        "importKey": "ph:ar:audit:Dr.Hla Win(Yangon Clinic):39",
+        "companyName": "HIMALAYA",
+        "customerName": "Dr.Hla Win(Yangon Clinic)",
+        "region": "Kawthaung",
+        "salesperson": null,
+        "invoiceNo": "39",
+        "invoiceDate": "2026-07-19T16:59:56.000Z",
+        "dueDate": "2026-08-18T16:59:56.000Z",
+        "creditTerms": 30,
+        "amount": 343270,
+        "returnAmount": null,
+        "netAmount": 343270,
+        "paidDate": null,
+        "paymentStatus": "overdue",
+        "overdueDays": 12,
+        "bank": null
+      },
+      {
+        "importKey": "ph:ar:audit:Dr.Aung Myo Hein(ThamarTaw Pharmacy):39",
+        "companyName": "Knowledge House",
+        "customerName": "Dr.Aung Myo Hein(ThamarTaw Pharmacy)",
+        "region": "Kawthaung",
+        "salesperson": null,
+        "invoiceNo": "39",
+        "invoiceDate": "2026-07-23T16:59:56.000Z",
+        "dueDate": "2026-08-22T16:59:56.000Z",
+        "creditTerms": 30,
+        "amount": 395250,
+        "returnAmount": null,
+        "netAmount": 395250,
+        "paidDate": null,
+        "paymentStatus": "overdue",
+        "overdueDays": 8,
+        "bank": null
+      },
+      {
+        "importKey": "ph:ar:audit:Arr Hman:39",
+        "companyName": "HIMALAYA",
+        "customerName": "Arr Hman",
+        "region": "Myeik",
+        "salesperson": null,
+        "invoiceNo": "39",
+        "invoiceDate": "2026-08-16T16:59:56.000Z",
+        "dueDate": "2026-08-30T16:59:56.000Z",
+        "creditTerms": 14,
+        "amount": 699640,
+        "returnAmount": null,
+        "netAmount": 699640,
+        "paidDate": "2026-08-26T16:59:56.000Z",
+        "paymentStatus": "paid",
+        "overdueDays": null,
+        "bank": "EDM Kpay"
+      },
+      {
+        "importKey": "ph:ar:audit:Dr.Thein Zaw:39",
+        "companyName": "Knowledge House",
+        "customerName": "Dr.Thein Zaw",
+        "region": "Myeik",
+        "salesperson": null,
+        "invoiceNo": "39",
+        "invoiceDate": "2026-08-23T16:59:56.000Z",
+        "dueDate": "2026-09-06T16:59:56.000Z",
+        "creditTerms": 14,
+        "amount": 582600,
+        "returnAmount": null,
+        "netAmount": 582600,
+        "paidDate": null,
+        "paymentStatus": "pending",
+        "overdueDays": null,
+        "bank": null
+      }
+    ]
+  },
+  "49": {
+    "db": {
+      "company": "HETERO",
+      "customer": "Ko Kyaw Soe",
+      "date": "2026-07-21",
+      "amount": 512000,
+      "source": "July"
+    },
+    "augustSameInvoice": [
+      {
+        "importKey": "ph:ar:audit:Kyaw Pharmacy:49",
+        "companyName": "HETERO",
+        "customerName": "Kyaw Pharmacy",
+        "region": "Kyun Su",
+        "salesperson": null,
+        "invoiceNo": "49",
+        "invoiceDate": "2026-07-20T16:59:56.000Z",
+        "dueDate": "2026-08-19T16:59:56.000Z",
+        "creditTerms": 30,
+        "amount": 512000,
+        "returnAmount": null,
+        "netAmount": 512000,
+        "paidDate": null,
+        "paymentStatus": "overdue",
+        "overdueDays": 11,
+        "bank": null
+      },
+      {
+        "importKey": "ph:ar:audit:Daw Shu Ho:49",
+        "companyName": "Knowledge House",
+        "customerName": "Daw Shu Ho",
+        "region": "Myeik",
+        "salesperson": null,
+        "invoiceNo": "49",
+        "invoiceDate": "2026-07-24T16:59:56.000Z",
+        "dueDate": "2026-08-07T16:59:56.000Z",
+        "creditTerms": 14,
+        "amount": 214000,
+        "returnAmount": null,
+        "netAmount": 214000,
+        "paidDate": "2026-08-13T16:59:56.000Z",
+        "paymentStatus": "paid",
+        "overdueDays": null,
+        "bank": null
+      },
+      {
+        "importKey": "ph:ar:audit:Datkhina Dipar:49",
+        "companyName": "Knowledge House",
+        "customerName": "Datkhina Dipar",
+        "region": "Myeik",
+        "salesperson": null,
+        "invoiceNo": "49",
+        "invoiceDate": "2026-08-27T16:59:56.000Z",
+        "dueDate": "2026-09-10T16:59:56.000Z",
+        "creditTerms": 14,
+        "amount": 55000,
+        "returnAmount": null,
+        "netAmount": 55000,
+        "paidDate": null,
+        "paymentStatus": "pending",
+        "overdueDays": null,
+        "bank": null
+      }
+    ]
+  },
+  "84": {
+    "db": {
+      "company": "NNMM",
+      "customer": "Ma Ni Win",
+      "date": "2026-06-30",
+      "amount": 24057,
+      "source": "June"
+    },
+    "augustSameInvoice": []
+  },
+  "14560": {
+    "db": {
+      "company": "RCP",
+      "customer": "Dr.Aye Chan",
+      "date": "2026-08-29",
+      "amount": 119230,
+      "source": "July"
+    },
+    "augustSameInvoice": []
+  },
+  "75448": {
+    "db": {
+      "company": "Giant Wave",
+      "customer": "Dr.Ye Htut Oo",
+      "date": "2026-07-21",
+      "amount": 104000,
+      "source": "July"
+    },
+    "augustSameInvoice": [
+      {
+        "importKey": "ph:ar:audit:Dr.Thu Rein Win:75448",
+        "companyName": "Giant Wave",
+        "customerName": "Dr.Thu Rein Win",
+        "region": "Boke Pyin",
+        "salesperson": null,
+        "invoiceNo": "75448",
+        "invoiceDate": "2026-07-20T16:59:56.000Z",
+        "dueDate": "2026-08-19T16:59:56.000Z",
+        "creditTerms": 30,
+        "amount": 104000,
+        "returnAmount": null,
+        "netAmount": 104000,
+        "paidDate": "2026-08-28T16:59:56.000Z",
+        "paymentStatus": "paid",
+        "overdueDays": null,
+        "bank": "EDM Kpay"
+      }
+    ]
+  },
+  "320051": {
+    "db": {
+      "company": "Zizawa",
+      "customer": "U Kyi Win",
+      "date": "2026-08-29",
+      "amount": 144200,
+      "source": "July"
+    },
+    "augustSameInvoice": []
+  },
+  "320495": {
+    "db": {
+      "company": "Zizawa",
+      "customer": "Myit Tar Mon(MYK)",
+      "date": "2026-08-29",
+      "amount": 21930,
+      "source": "July"
+    },
+    "augustSameInvoice": []
+  }
+}

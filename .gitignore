@@ -66,3 +66,6 @@ august-sample-files
 
 *.zip
 .agents/*
+
+# Private pharmacy backup and repair plans
+/reports/sales-repair-dry-run/

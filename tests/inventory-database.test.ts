@@ -13,7 +13,7 @@ it.skipIf(process.env.MEASURE_INVENTORY !== "1")("executes real inventory querie
     expect(owner.rows.length, "Representative inventory data is required").toBe(1);
     const now = new Date();
     // CTE fixtures shadow physical tables: classification coverage without writes.
-    const fixtures = `WITH stock_snapshot(id,item_code,item_name,qty,unit_price,amount,user_id,deleted_at,year,month) AS (
+    const fixtures = `WITH stock_snapshot_fixture(id,item_code,item_name,qty,unit_price,amount,user_id,deleted_at,year,month) AS (
       VALUES ('1','A','A',0::float8,1::float8,0::float8,'fixture',NULL::timestamp,2026,9),
         ('2','B','B',2,1,2,'fixture',NULL,2026,9),
         ('3','C','C',1000,1,1000,'fixture',NULL,2026,9),
@@ -21,23 +21,23 @@ it.skipIf(process.env.MEASURE_INVENTORY !== "1")("executes real inventory querie
         ('5','E','E',5,1,5,'fixture',NULL,2026,9),
         ('6','X','X',0,1,0,'other-owner',NULL,2026,9),
         ('7','Y','Y',0,1,0,'fixture','2026-01-01'::timestamp,2026,9)
-    ), pharma_product_fixture(item_code,item_name,min_qty,max_qty,principal,user_id,deleted_at) AS (
+    ), stock_snapshot AS (SELECT *, NULL::text AS source_file_name FROM stock_snapshot_fixture), pharma_product_fixture(item_code,item_name,min_qty,max_qty,principal,user_id,deleted_at) AS (
       VALUES ('B','B',5::float8,20::float8,NULL::text,'fixture',NULL::timestamp)
     ), pharma_product AS (SELECT *, item_code AS id FROM pharma_product_fixture), sales_line_fixture(item_code,item_name,sale_qty,sale_date,user_id,deleted_at) AS (
       VALUES ('C','C',90::float8,'2026-09-30'::timestamp,'fixture',NULL::timestamp),
         ('D','D',90,'2026-07-04'::timestamp,'fixture',NULL),
         (NULL,'E',90,'2026-09-30'::timestamp,'fixture',NULL)
-    ), sales_line AS (SELECT *, 'ISTOCK'::text AS channel, NULL::text AS principal, NULL::text AS product_id FROM sales_line_fixture), expiry_lot(id,item_code,item_name,exp_date,balance,user_id,deleted_at) AS (
+    ), sales_line AS (SELECT *, 'ISTOCK'::text AS channel, NULL::text AS principal, NULL::text AS product_id FROM sales_line_fixture), expiry_lot_fixture(id,item_code,item_name,exp_date,balance,user_id,deleted_at) AS (
       SELECT NULL::text,NULL::text,NULL::text,NULL::timestamp,NULL::float8,NULL::text,NULL::timestamp WHERE false
-    ), store_in_lot(id,item_name,exp_date,qty_on_hand,batch_no,supplier_name,user_id,deleted_at) AS (
+    ), expiry_lot AS (SELECT *, NULL::text AS source_file_name FROM expiry_lot_fixture), store_in_lot_fixture(id,item_name,exp_date,qty_on_hand,batch_no,supplier_name,user_id,deleted_at) AS (
       SELECT NULL::text,NULL::text,NULL::timestamp,NULL::float8,NULL::text,NULL::text,NULL::text,NULL::timestamp WHERE false
-    ), `;
+    ), store_in_lot AS (SELECT *, NULL::text AS source_file_name FROM store_in_lot_fixture), `;
     const fixtureInput = { userId: "fixture", asOf: new Date("2026-10-01"), since: new Date("2026-07-03"),
       until: new Date("2026-10-01"), page: 1, limit: 10, search: "", sort: "cover" as const };
-    for (const [tab, expected] of [["stockout","A"],["belowMin","B"],["overstock","C"],["slowMoving","D"]] as const) {
+    for (const [tab, expected] of [["stockout",["A"]],["belowMin",["B"]],["overstock",["C"]],["slowMoving",["D","B"]]] as const) {
       const query = inventoryQueries({ ...fixtureInput, tab }).selected;
       const result = await pool.query(fixtures + query.text.replace(/^WITH /, ""), query.values);
-      expect(result.rows[0].rows.map((row: { itemCode: string }) => row.itemCode)).toEqual([expected]);
+      expect(result.rows[0].rows.map((row: { itemCode: string }) => row.itemCode)).toEqual(expected);
     }
     const reorder = inventoryQueries({ ...fixtureInput, tab: "reorder" }).selected;
     const candidates = (await pool.query(fixtures + reorder.text.replace(/^WITH /, ""), reorder.values)).rows[0].rows;
@@ -55,7 +55,7 @@ it.skipIf(process.env.MEASURE_INVENTORY !== "1")("executes real inventory querie
     expect((await pool.query(fixtures + empty.text.replace(/^WITH /, ""), empty.values)).rows[0]).toEqual({ total: 3, rows: [] });
     const summary = inventoryQueries({ ...fixtureInput, tab: "reorder" }).summary;
     expect((await pool.query(fixtures + summary.sql.replace(/^WITH /, ""), [...summary.values])).rows[0])
-      .toEqual({ stockPeriod: "2026-09", skus: 5, value: 1017, stockout: 1, belowMin: 1, overstock: 1, slow: 1, reorder: 3, expired: 0, expiring90: 0 });
+      .toEqual({ stockPeriod: "2026-09", skus: 5, value: 1017, stockout: 1, belowMin: 1, overstock: 1, slow: 2, reorder: 3, expired: 0, expiring90: 0, expiring180: 0 });
     for (const tab of ["stockout", "reorder", "expiring"] as const) {
       const queries = inventoryQueries({ userId: owner.rows[0].user_id, tab, sort: "cover", page: 1, limit: 10,
         search: "", asOf: now, since: new Date(now.getTime()-90*86400000), until: now });

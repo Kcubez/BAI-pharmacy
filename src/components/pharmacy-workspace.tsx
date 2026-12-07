@@ -1,8 +1,15 @@
 "use client";
+
+import { inventoryAdvice, expiryAdvice } from "@/lib/pharmacy-inventory-advice";
+import { KpiSourceAction, PharmacyKpiSources } from "@/components/pharmacy-kpi-sources";
+import type { KpiSourceMetric } from "@/lib/pharmacy-kpi-source-types";
+import { PharmacyImportHistory } from "@/components/pharmacy-import-history";
+import { PharmacyOrderPlanner } from "@/components/pharmacy-order-planner";
+import { usePharmacyAsOf } from "@/hooks/use-pharmacy-as-of";
 import { companyLabel } from "@/lib/pharmacy-company";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { convertBurmeseDigits } from "@/lib/text-normalize";
 import {
   AlertTriangle,
@@ -395,6 +402,17 @@ function OverviewView() {
   const saveTargets = useSavePharmacyTargets();
   const [targetsOpen, setTargetsOpen] = useState(false);
   const d = q.data;
+  const sourceScope = `${companyFilter.company}:${periodKey}`;
+  const [source,setSource]=useState<{metric:KpiSourceMetric;scope:string;expectedAmount:number|null;reportAt?:string}|null>(null);
+  if(source && source.scope!==sourceScope) setSource(null);
+  function sourceAction(metric:KpiSourceMetric) {
+    return <KpiSourceAction metric={metric} onClick={()=>{
+      if(!d)return;
+      const amounts={sales:d.sales.total,collection:d.collection.total,purchases:d.purchases.total,
+        ar:d.ar.available===false?null:d.ar.outstanding,ap:d.ap.outstanding,stock:d.stock.value,comparison:d.cash.net};
+      setSource({metric,scope:sourceScope,expectedAmount:amounts[metric],reportAt:d.sourceContext?.reportAt});
+    }}/>;
+  }
   const showTargets = !companyFilter.company && (filter.period === "month" || filter.period === "year");
   return (
     <div className="space-y-6">
@@ -414,6 +432,7 @@ function OverviewView() {
       {companyFilter.company && <p className="text-xs text-muted-foreground">Showing {companyLabel(companyFilter.company)}. Company targets and limits are not configured.</p>}
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="Overview load မရပါ — previous import လုပ်ပြီးပြီလား စစ်ပါ။" onRetry={() => q.refetch()} />}
+      {source && <PharmacyKpiSources key={`${source.scope}:${source.metric}:${source.reportAt}`} metric={source.metric} period={periodKey} company={companyFilter.company} reportAt={source.reportAt} expectedAmount={source.expectedAmount} onClose={()=>setSource(null)}/>}
       {d && (
         <>
           {targetsOpen && !companyFilter.company && <PharmaTargetsDialog
@@ -436,38 +455,38 @@ function OverviewView() {
             }}
           />}
           <FadeIn className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <ServiceKpiCard title="Sales" value={mmk(d.sales.total)}
+            <ServiceKpiCard sourceAction={sourceAction("sales")} title="Sales" value={mmk(d.sales.total)}
               target={d.sales.target ? `${mmk(d.sales.target)} MMK` : companyFilter.company ? "Company target unavailable" : "No target"}
               expected={d.sales.kpi.expected != null ? `Expected: ${mmk(d.sales.kpi.expected)} · ${d.sales.lines} lines` : `${d.sales.lines} lines`}
               status={d.sales.kpi.status} statusTone={d.sales.kpi.tone === "emerald" ? "good" : d.sales.kpi.tone === "red" ? "bad" : "muted"}
               icon={TrendingUp} progressPercent={d.sales.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.sky} />
-            <ServiceKpiCard title="Collection" value={mmk(d.collection.total)}
+            <ServiceKpiCard sourceAction={sourceAction("collection")} title="Collection" value={mmk(d.collection.total)}
               target={d.collection.target ? `${mmk(d.collection.target)} MMK` : companyFilter.company ? "Company target unavailable" : "No target"}
               expected={d.collection.kpi.expected != null ? `Expected: ${mmk(d.collection.kpi.expected)} · ${d.collection.invoices} paid` : `${d.collection.invoices} invoices paid`}
               status={d.collection.kpi.status} statusTone={d.collection.kpi.tone === "emerald" ? "good" : d.collection.kpi.tone === "red" ? "bad" : "muted"}
               icon={Wallet} progressPercent={d.collection.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.emerald} />
-            <ServiceKpiCard title="Purchases" value={mmk(d.purchases.total)}
+            <ServiceKpiCard sourceAction={sourceAction("purchases")} title="Purchases" value={mmk(d.purchases.total)}
               target={d.purchases.target ? `${mmk(d.purchases.target)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={`${d.purchases.invoices} invoices`} status={d.purchases.kpi.status}
               statusTone={d.purchases.kpi.tone === "emerald" ? "good" : d.purchases.kpi.tone === "red" ? "bad" : "muted"}
               icon={ReceiptText} progressPercent={d.purchases.kpi.progress} accent={CARD_ACCENTS.red} />
-            <ServiceKpiCard title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)}
+            <ServiceKpiCard sourceAction={sourceAction("ar")} title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)}
               target={d.ar.limit != null ? `${mmk(d.ar.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={d.ar.available === false ? "Historical balance unavailable\nPayment dates or invoice dates missing" : `Overdue ${mmk(d.ar.overdue)}\n${mmk(d.ar.openCount)} open invoices${d.ar.dataPeriod ? ` · latest source: ${d.ar.dataPeriod}` : ""}`}
               status={d.ar.available === false ? "Unavailable" : d.ar.kpi.status}
               statusTone={d.ar.available === false ? "muted" : d.ar.kpi.tone === "emerald" ? "good" : d.ar.kpi.tone === "red" ? "bad" : "muted"}
               emptyState={d.ar.available === false ? { asOf: d.ar.asOf, description: "ဒီရက်အထိ ရရန်ကျန်ငွေတွက်ဖို့ ငွေရှင်းမှတ်တမ်း လိုအပ်ပါတယ်။", href: "/pharmacy/ar", actionLabel: "View customer invoices" } : undefined}
               icon={Users} progressPercent={d.ar.available === false ? 0 : d.ar.kpi.progress} accent={CARD_ACCENTS.amber} />
-            <ServiceKpiCard title="AP Outstanding" value={mmk(d.ap.outstanding)}
+            <ServiceKpiCard sourceAction={sourceAction("ap")} title="AP Outstanding" value={mmk(d.ap.outstanding)}
               target={d.ap.limit != null ? `${mmk(d.ap.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={`Overdue ${mmk(d.ap.overdue)}\n${mmk(d.ap.openCount)} open invoices · selected invoice period`} status={d.ap.kpi.status}
               statusTone={d.ap.kpi.tone === "emerald" ? "good" : d.ap.kpi.tone === "red" ? "bad" : "muted"}
               icon={Truck} progressPercent={d.ap.kpi.progress} accent={CARD_ACCENTS.orange} />
-            <ServiceKpiCard title={d.stock.period ? `Stock Value · ${d.stock.period}` : "Stock Value"} value={mmk(d.stock.value)} target={`${d.stock.skus} SKUs`}
+            <ServiceKpiCard sourceAction={sourceAction("stock")} title={d.stock.period ? `Stock Value · ${d.stock.period}` : "Stock Value"} value={mmk(d.stock.value)} target={`${d.stock.skus} SKUs`}
               expected={d.stock.period ? `Month-end snapshot · ${d.stock.period}\nLatest available as of ${d.stock.asOf}` : "No snapshot available for this period"}
               status={d.stock.skus > 0 ? (d.stock.period && d.stock.asOf && d.stock.period < d.stock.asOf.slice(0, 7) ? "Older snapshot" : "Snapshot") : "No stock yet"}
               statusTone={d.stock.skus > 0 ? "good" : "muted"} icon={Package} accent={CARD_ACCENTS.violet} />
-            <ServiceKpiCard title="Collection − Purchases" value={mmk(d.cash.net)} target=""
+            <ServiceKpiCard sourceAction={sourceAction("comparison")} title="Collection − Purchases" value={mmk(d.cash.net)} target=""
               expected="Invoice comparison · not cash balance" status={d.cash.net >= 0 ? "Positive" : "Negative"}
               statusTone={d.cash.net >= 0 ? "good" : "bad"} icon={DollarSign} accent={CARD_ACCENTS.indigo} />
           </FadeIn>
@@ -506,7 +525,7 @@ function OverviewView() {
                             {d.ar.available === false ? "Unavailable" : c.arOverdue > 0 ? mmk(c.arOverdue) : "—"}
                           </TableCell>
                           <TableCell>
-                            <Badge variant={weak ? "destructive" : "secondary"}>{weak ? "Weak" : "Strong"}</Badge>
+                            <Badge variant={c.hasActivity === false ? "outline" : weak ? "destructive" : "secondary"}>{c.hasActivity === false ? "No activity" : weak ? "Weak" : "Strong"}</Badge>
                           </TableCell>
                         </TableRow>
                       );
@@ -682,16 +701,7 @@ function ArView() {
   const filter = useDateFilter("pharmacy_filter:ar", { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
-  const arParams = useSearchParams();
-  const asOf = arParams.get("asOf") ?? "";
-  const setAsOf = (value: string) => {
-    const params = new URLSearchParams(window.location.search);
-    if(value) params.set("asOf",value); else params.delete("asOf");
-    params.delete("ar-page");
-    window.history.replaceState(null,"",`${window.location.pathname}?${params}`);
-  };
-  const today = new Date().toISOString().slice(0,10);
-  const selectedAsOf = asOf || today;
+  const { selectedAsOf, today, setAsOf } = usePharmacyAsOf();
   const exportReport = useExportPharmacyAr();
   const [page, setPage] = useQueryState("ar-page", parseAsInteger.withDefault(1));
   const [limit, setLimit] = useQueryState("ar-limit", parseAsInteger.withDefault(10));
@@ -699,7 +709,7 @@ function ArView() {
   const [search, setSearch] = useQueryState("ar-q", parseAsString.withDefault(""));
   const dq = useDebounce(search);
   const q = usePharmacyAr(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company, selectedAsOf, sort);
-  const d = q.data;
+  const d = q.data?.asOf === selectedAsOf ? q.data : undefined;
   const rows = d?.priority ?? [];
   const bucketColors = ["#10b981", "#0ea5e9", "#f59e0b", "#f97316", "#ef4444", "#991b1b"];
   const chartBuckets = [
@@ -727,7 +737,7 @@ function ArView() {
           </div>
           <label className="min-w-0 space-y-2 text-xs font-medium text-muted-foreground">
             <span className="block">As of Date</span>
-            <Input aria-label="As of Date" type="date" value={selectedAsOf} max={today} onChange={e=>setAsOf(e.target.value)} className="h-10 w-full bg-card text-sm font-medium text-foreground shadow-none" />
+            <Input aria-label="As of Date" type="date" value={selectedAsOf} max={today} onInput={e=>setAsOf(e.currentTarget.value)} onChange={e=>setAsOf(e.target.value)} className="h-10 w-full bg-card text-sm font-medium text-foreground shadow-none" />
           </label>
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-medium text-muted-foreground">Invoice dates</p>
@@ -740,7 +750,7 @@ function ArView() {
       </div>
       </div>
       <p className="text-xs leading-5 text-muted-foreground">As of Date and invoice dates are independent. Choose Overall to include older invoices. Reporting dates: UTC.</p>
-      {q.isPending && <Loading />}
+      {(q.isPending || (q.isFetching && !d)) && <Loading />}
       {q.isError && <ErrorBox message="AR aging load မရပါ။" onRetry={() => q.refetch()} />}
       {d?.available === false && <Alert>
         <AlertTriangle className="h-4 w-4" />
@@ -876,9 +886,13 @@ function InventoryView() {
   const [limit, setLimit] = useQueryState("inv-limit", parseAsInteger.withDefault(10));
   const [sort, setSort] = useQueryState("inv-sort", parseAsStringEnum(["cover", "value", "qty"]).withDefault("cover"));
   const [search, setSearch] = useQueryState("inv-q", parseAsString.withDefault(""));
+  const [expiryBucket, setExpiryBucket] = useQueryState("inv-expiry", parseAsStringEnum(["all", "expired", "90d", "180d"]).withDefault("all"));
   const dq = useDebounce(search);
-  const q = usePharmacyInventory(periodKey, page, limit, dq, tab, sort, filter.isReady && companyFilter.isReady, companyFilter.company);
+  const q = usePharmacyInventory(periodKey, page, limit, dq, tab, sort, filter.isReady && companyFilter.isReady, companyFilter.company, expiryBucket);
   const isExpiryTab = tab === "expiring";
+  const planScope = `${companyFilter.company}:${periodKey}`;
+  const [planning,setPlanning] = useState<{product:PharmacyInventoryRow;scope:string}|null>(null);
+  if(planning && planning.scope!==planScope) setPlanning(null);
   const rows = useMemo(() => {
     if (isExpiryTab) return [];
     const list = [...(q.data ? (q.data[tab] as PharmacyInventoryRow[]) : [])];
@@ -894,8 +908,8 @@ function InventoryView() {
     belowMin: { title: "Below Min Level", desc: "qty < Min — STOCK BY PRICE levels" },
     stockout: { title: "Stock-out Items", desc: "qty 0 - Out of stock items" },
     overstock: { title: "Overstock Items", desc: "cover > 90 days" },
-    slowMoving: { title: "Slow-moving Items", desc: "coverDays > 60 days" },
-    expiring: { title: "Near-expiry Lots", desc: "expired + 180 days (lots + store-in batches)" },
+    slowMoving: { title: "Slow-moving Items", desc: "No recorded sales in the selected sales period, or last sale over 60 days before the reporting date" },
+    expiring: { title: "Near-expiry Lots", desc: "Expired, 0–3 months (0–90 days), and 3–6 months (91–180 days)" },
   } as const;
   return (
     <div className="space-y-6">
@@ -909,6 +923,8 @@ function InventoryView() {
           <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={!companyFilter.company ? <ScopedDeleteButton scope="stock" label="inventory data" /> : undefined} />
         </div>
       </div>
+      {d && <p className="text-xs leading-5 text-muted-foreground">Reporting date: {d.asOf ?? "selected period"}. Stock snapshot: {d.totals.stockPeriod ?? "unavailable"}. Suggestions use recorded sales {filter.period === "overall" ? "from the last 90 days" : "in the selected period"}; confirm current stock and incoming orders before acting.</p>}
+      {planning && <PharmacyOrderPlanner key={`${planning.scope}:${planning.product.itemCode}`} product={planning.product} company={companyFilter.company} period={periodKey} stockPeriod={d?.totals.stockPeriod} onClose={()=>setPlanning(null)} />}
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="Inventory load မရပါ။" onRetry={() => q.refetch()} />}
       {d && (
@@ -934,16 +950,21 @@ function InventoryView() {
               />
               <Select value={sort} onValueChange={(v) => { if (v === "cover" || v === "value" || v === "qty") { setSort(v); setPage(1); } }}>
                 <SelectTrigger className="h-8 w-28 text-xs font-semibold">
-                  {sort === "cover" ? "Cover" : sort === "value" ? "Value" : "Qty"}
+                  {isExpiryTab ? (sort === "qty" ? "Qty" : "Expiry date") : sort === "cover" ? "Cover" : sort === "value" ? "Value" : "Qty"}
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="cover">Cover</SelectItem>
-                  <SelectItem value="value">Value</SelectItem>
+                  <SelectItem value="cover">{isExpiryTab ? "Expiry date" : "Cover"}</SelectItem>
+                  {!isExpiryTab && <SelectItem value="value">Value</SelectItem>}
                   <SelectItem value="qty">Qty</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
+          {isExpiryTab && <div aria-label="Expiry groups" className="flex flex-wrap gap-2">
+            {([{value:"all",label:"All expiry lots",count:undefined},{value:"expired",label:"Expired",count:d.totals.expired},{value:"90d",label:"0–3 months (0–90 days)",count:d.totals.expiring90},{value:"180d",label:"3–6 months (91–180 days)",count:d.totals.expiring180}] as const).map(group => (
+              <Button key={group.value} size="sm" variant={expiryBucket===group.value ? "default" : "outline"} aria-pressed={expiryBucket===group.value} onClick={()=>{setExpiryBucket(group.value);setPage(1);}}>{group.label}{group.count != null ? ` (${mmk(group.count)})` : ""}</Button>
+            ))}
+          </div>}
           <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
             <div className="flex items-center gap-3 mb-4 border-b-2 border-border pb-3">
               <div className="w-8 h-8 rounded-full bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center"><Package className="text-sky-500 w-4 h-4" /></div>
@@ -956,14 +977,14 @@ function InventoryView() {
               {isExpiryTab ? (
                 <VirtualTable<ExpiryRow>
                   rows={expiryRows}
-                  rowHeight={44}
-                  height={Math.min(520, Math.max(132, expiryRows.length * 44))}
-                  keyOf={(r) => `${r.source ?? "lot"}-${r.itemCode}-${r.itemName}-${r.expDate}`}
+                  rowHeight={76}
+                  height={Math.min(520, Math.max(132, expiryRows.length * 76))}
+                  keyOf={(r) => r.id ?? `${r.source ?? "lot"}-${r.itemCode}-${r.itemName}-${r.expDate}`}
                   columns={[
                     { key: "code", header: "Code / Batch", width: "150px", cell: (r) => <span className="font-mono text-xs">{r.source === "storein" ? (r.batchNo ?? "—") : r.itemCode}</span> },
                     {
                       key: "item", header: "Item", width: "minmax(180px, 1fr)",
-                      cell: (r) => <span className="font-bold truncate" title={r.itemName ?? ""}>{r.itemName}</span>,
+                      cell: (r) => <span className="min-w-0 text-xs"><span className="block truncate font-bold" title={r.itemName ?? ""}>{r.itemName}</span><span className="block truncate text-muted-foreground" title={r.sourceFileName ?? "Source not recorded"}>{r.sourceFileName || "Source not recorded"}</span></span>,
                     },
                     {
                       key: "src", header: "Src", width: "80px",
@@ -975,7 +996,7 @@ function InventoryView() {
                     },
                     {
                       key: "exp", header: "Exp Date", width: "120px",
-                      cell: (r) => <span className="text-xs">{r.expDate ? new Date(r.expDate).toISOString().slice(0, 10) : "—"}</span>,
+                      cell: (r) => <span className="text-xs">{r.expDate ? r.expDate.slice(0, 10) : "—"}</span>,
                     },
                     {
                       key: "days", header: "Status", width: "110px", align: "right",
@@ -985,19 +1006,21 @@ function InventoryView() {
                         </Badge>
                       ),
                     },
+                    { key: "advice", header: "Suggested action", width: "280px", cell: r => <span className="text-xs leading-4">{expiryAdvice(r.daysToExpiry)}</span> },
                   ]}
                 />
               ) : (
               <VirtualTable<PharmacyInventoryRow>
                 rows={rows}
-                rowHeight={44}
-                height={Math.min(520, Math.max(132, rows.length * 44))}
+                rowHeight={76}
+                height={Math.min(520, Math.max(132, rows.length * 76))}
                 keyOf={(r) => r.itemCode}
                 columns={[
+                  {key:"plan",header:"Order planning",width:"120px",cell:r=><Button variant="outline" size="sm" onClick={()=>setPlanning({product:r,scope:planScope})}>Plan order</Button>},
                   { key: "code", header: "Code", width: "130px", cell: (r) => <span className="font-mono text-xs">{r.itemCode}</span> },
                   {
                     key: "item", header: "Item", width: "minmax(180px, 1fr)",
-                    cell: (r) => <span className="font-bold truncate" title={r.itemName ?? ""}>{r.itemName}</span>,
+                    cell: (r) => <span className="min-w-0 text-xs"><span className="block truncate font-bold" title={r.itemName ?? ""}>{r.itemName}</span><span className="block truncate text-muted-foreground" title={r.sourceFileName ?? "Source not recorded"}>{r.sourceFileName || "Source not recorded"}</span></span>,
                   },
                   {
                     key: "qty", header: "Qty", width: "90px", align: "right",
@@ -1031,6 +1054,7 @@ function InventoryView() {
                         cell: (r: PharmacyInventoryRow) => <span className="text-xs truncate" title={r.principal ?? ""}>{r.principal ?? "—"}</span>,
                       }]
                     : []),
+                  {key:"advice",header:"Suggestion / Reason",width:"300px",cell:r=>{const advice=inventoryAdvice(r,tab);return <span className="text-xs leading-4"><span className="block font-semibold">{advice.title}</span><span className="block text-muted-foreground">{advice.detail}</span></span>;}},
                 ]}
               />
               )}
@@ -1046,8 +1070,9 @@ function InventoryView() {
               />
             )}
             {d && isExpiryTab && (
-              <p className="mt-2 text-xs text-muted-foreground">Expired first — store-in batches are name-matched (no item codes).</p>
+              <p className="mt-2 text-xs text-muted-foreground">Expired first. Counts cover the selected company before text search. A lot can appear in both source files; confirm batch identity before combining balances.</p>
             )}
+            <p className="mt-2 text-xs text-muted-foreground">Source Excel filenames appear below item names. Sheet names are not recorded in existing inventory data.</p>
           </section>
         </>
       )}
@@ -1085,6 +1110,7 @@ function PayablesView() {
           <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={!companyFilter.company ? <ScopedDeleteButton scope="purchase" label="purchase data" /> : undefined} />
         </div>
       </div>
+      {d?.asOf && <p className="text-xs text-muted-foreground">As of {d.asOf} · Current imported balances. Due today is not overdue. Due soon includes the next 7 days. Reporting dates: UTC.</p>}
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="Payables load မရပါ။" onRetry={() => q.refetch()} />}
       {d && (
@@ -1156,7 +1182,7 @@ function PayablesView() {
             <div>
               <div className="min-h-[200px]">
                 <Table>
-                  <TableHeader><TableRow className="uppercase text-[10px] font-extrabold tracking-wider"><TableHead>Supplier</TableHead><TableHead>Invoice</TableHead><TableHead className="text-right">Amount (MMK)</TableHead><TableHead className="text-right">Status</TableHead><TableHead>Due Date</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow className="uppercase text-[10px] font-extrabold tracking-wider"><TableHead>Supplier</TableHead><TableHead>Invoice</TableHead><TableHead className="text-right">Amount (MMK)</TableHead><TableHead className="text-right">Status</TableHead><TableHead>Due Date</TableHead><TableHead>Credit Term</TableHead><TableHead>Source Excel / Sheet</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {d.priority.map((r: PharmacyPayableRow) => (
                       <TableRow key={r.id} className="hover:bg-muted/30 transition">
@@ -1166,11 +1192,13 @@ function PayablesView() {
                         <TableCell className="text-right">
                           {r.overdue ? <Badge variant="destructive">Overdue</Badge> : r.dueSoon ? <Badge variant="secondary">Due soon</Badge> : <Badge variant="outline">Open</Badge>}
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{r.dueDate ? new Date(r.dueDate).toLocaleDateString() : "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{r.dueDate ? r.dueDate.slice(0, 10) : "Unknown"}{r.dueDateEstimated && <span className="block text-xs">From invoice date + credit term</span>}</TableCell>
+                        <TableCell>{r.creditTermDays == null ? "—" : `${r.creditTermDays} days`}</TableCell>
+                        <TableCell className="max-w-64 text-xs text-muted-foreground"><span className="block break-words">{r.sourceFileName || "Source not recorded"}</span>{r.sourceSheet && <span className="block">{r.sourceSheet}</span>}</TableCell>
                       </TableRow>
                     ))}
                     {d.priority.length === 0 && !q.isPending && (
-                      <TableRow><TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">No open payables.</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">No open payables.</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
@@ -1205,6 +1233,7 @@ const PHARMA_KIND_HINTS: Array<{ kind: string; label: string; columns: string }>
   { kind: "returns", label: "Returns (iStock)", columns: "Code | Description | Date | Qty | Sale Price | Amount" },
   { kind: "receivable", label: "Receivable", columns: "Invoice No. | Customer Name | Payment Status | Invoice Date | Due Date | Amount | Paid Date" },
   { kind: "sales_maei", label: "MA EI Sales", columns: "Item Description | Ref No | Date | Customer Name | Sale Qty | FOC Qty | Return Qty | Amount | Principal (Supplier)" },
+  { kind: "sales_istock", label: "iStock Sales History", columns: "Date | Customer Name | Invoice No. | Category | Code | Description | Qty | Sale Price | Amount" },
   { kind: "sales_mega", label: "Mega Sales", columns: "Order No | Item Code | Order Date | Customer Name | Item Name | Bonus Qty | Discount Qty | Amount" },
 ];
 
@@ -1224,6 +1253,18 @@ interface PharmaPreview {
 }
 
 function ImportView() {
+  const [tab,setTab]=useQueryState("import-tab",parseAsStringEnum(["upload","history"]).withDefault("upload"));
+  return <div className="space-y-6">
+    <h1 className="text-3xl font-bold text-foreground">Pharmacy Import</h1>
+    <div aria-label="Import sections" className="flex flex-wrap gap-2 border-b border-border pb-4">
+      <Button variant={tab==="upload"?"default":"outline"} aria-pressed={tab==="upload"} onClick={()=>setTab("upload")}>Upload workbook</Button>
+      <Button variant={tab==="history"?"default":"outline"} aria-pressed={tab==="history"} onClick={()=>setTab("history")}>Import history</Button>
+    </div>
+    {tab==="history" ? <PharmacyImportHistory/> : <PharmacyUploadView onHistory={()=>setTab("history")}/>}
+  </div>;
+}
+
+function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
   const mutation = usePharmacyImport();
   const [kindOption, setKindOption] = useState("auto");
   const [overwrite, setOverwrite] = useState(false);
@@ -1299,7 +1340,7 @@ function ImportView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Pharmacy Import</h1>
+          <h2 className="text-base font-semibold text-foreground">Upload workbook</h2>
         </div>
         {(file || result) && (
           <Button variant="outline" size="sm" onClick={handleReset}>
@@ -1532,6 +1573,7 @@ function ImportView() {
               <Button size="sm" onClick={handleReset}>
                 Import another file
               </Button>
+              <Button size="sm" variant="outline" onClick={onHistory}>View import history</Button>
             </div>
             {result.created === 0 && result.updated === 0 && (
               <p className="text-xs text-muted-foreground">

@@ -10,7 +10,7 @@ test.beforeEach(async ({ page, context, baseURL }) => {
     const company = new URL(r.request().url()).searchParams.get("company") || "";
     const amount = company === "zifam" ? 175 : company === "other" ? 200 : 1670459799;
     return r.fulfill({ json: {
-      company, hasData: true, period: "month", anchor: { period: "month", year: 2026, month: 8, label: "2026-08" }, ratio: 1,
+      company, sourceContext:{reportAt:"2026-09-07T12:00:00.000Z"}, hasData: true, period: "month", anchor: { period: "month", year: 2026, month: 8, label: "2026-08" }, ratio: 1,
       targets: { sales: null, collection: null, expense: null, arLimit: null, apLimit: null },
       sales: { total: amount, lines: 3, target: null, kpi }, collection: { total: amount, invoices: 2, target: null, kpi }, purchases: { total: 70, invoices: 1, target: null, kpi },
       ar: { available: true, asOf: "2026-08-31", outstanding: amount, overdue: 0, openCount: 1, limit: null, kpi },
@@ -231,8 +231,13 @@ test("AR as-of date keeps company and invoice filters, exports, and marks unavai
  });
  await page.route("**/api/pharmacy/ar-aging/export?**",r=>r.fulfill({headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},body:Buffer.from("export-test")}));
  await page.goto("/pharmacy/ar?period=overall&company=zifam&ar-page=3");
- await page.getByLabel("As of Date",{exact:true}).fill("2026-08-31");
+ await page.getByLabel("As of Date",{exact:true}).evaluate(input=>{
+  const element=input as HTMLInputElement;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(element,"2026-08-31");
+  element.dispatchEvent(new Event("input",{bubbles:true}));
+ });
  await expect(page).toHaveURL(/asOf=2026-08-31/);
+ await expect(page.getByText("As of 2026-08-31",{exact:true})).toBeVisible();
  expect(new URL(page.url()).searchParams.get("company")).toBe("zifam");
  const exportButton=page.getByRole("button",{name:"Export Excel",exact:true});await expect(exportButton).toBeEnabled();
  const download=page.waitForEvent("download");await exportButton.click();expect((await download).suggestedFilename()).toBe("ar-collection-priority-2026-08-31.xlsx");
@@ -241,13 +246,137 @@ test("AR as-of date keeps company and invoice filters, exports, and marks unavai
  await page.getByLabel("Start date",{exact:true}).fill("2026-08-10");
  await page.getByLabel("End date",{exact:true}).fill("2026-08-20");
  await page.getByRole("button",{name:"Apply",exact:true}).click();
+ await expect(page).toHaveURL(/period=custom/);
  await expect(page.getByLabel("As of Date",{exact:true})).toHaveValue("2026-08-31");
  expect(new URL(page.url()).searchParams.get("company")).toBe("zifam");
  await page.getByRole("button",{name:"Reporting dates",exact:true}).click();await page.getByRole("button",{name:"Last month",exact:true}).click();await page.getByRole("button",{name:"Apply",exact:true}).click();
+ await expect(page).toHaveURL(/period=month/);
+ expect(new URL(page.url()).searchParams.get("month")).toBe("11");
  await expect(page.getByLabel("As of Date",{exact:true})).toHaveValue("2026-08-31");
  await page.getByLabel("As of Date",{exact:true}).fill("2026-08-30");
  await expect(page.getByText("Balance history unavailable for 2026-08-30",{exact:true})).toBeVisible();
  await expect(page.getByRole("button",{name:"Export Excel",exact:true})).toHaveCount(0);
  await expect(page.getByText("Total AR",{exact:true})).toHaveCount(0);
  await page.reload();await expect(page.getByLabel("As of Date",{exact:true})).toHaveValue("2026-08-30");
+});
+
+test("inventory order planning combines only explicitly confirmed quantities",async({page})=>{
+ await page.route("**/api/pharmacy/inventory?**",r=>r.fulfill({json:{totals:{stockPeriod:"2026-08",skus:1,value:1000,stockout:0,belowMin:0,overstock:0,slow:0,reorder:1,expired:0,expiring90:0},stockout:[],belowMin:[],overstock:[],slowMoving:[],expiring:[],reorder:[{itemCode:"A",itemName:"Planning product",qty:100,unitPrice:10,amount:1000,avgDailySales:10,planningDailySales:10,coverDays:10,lastSale:"2026-08-31",flag:"ok",suggestedQty:200,principal:"Zifam"}],page:1,limit:10,total:1}}));
+ await page.route("**/api/pharmacy/order-planning?**",r=>r.fulfill({json:{rows:[{poNumber:"P1",poDate:"2026-08-01",ordered:500,delivered:null,sourceFile:"PO.xlsx",sourceSheet:"August PO"}],hasMore:false,note:"Historical reference; delivery status unknown."}}));
+ await page.goto("/pharmacy/inventory?period=month&year=2026&month=8&company=zifam");
+ await page.getByRole("button",{name:"Plan order",exact:true}).click();
+ const dialog=page.getByRole("dialog");await expect(dialog).toContainText("Scenario only");
+ await expect(page.getByLabel("Order planning result",{exact:true})).toHaveCount(0);
+ await page.getByLabel("Proposed new order quantity",{exact:true}).fill("150");
+ await expect(page.getByLabel("Order planning result",{exact:true})).toHaveCount(0);
+ await page.getByLabel("Confirmed incoming quantity",{exact:true}).fill("50");
+ await page.getByLabel("Target cover days",{exact:true}).fill("30");
+ await page.getByLabel("Delivery lead time days",{exact:true}).fill("14");
+ const result=page.getByLabel("Order planning result",{exact:true});
+ await expect(result).toContainText("300 units");await expect(result).toContainText("30 days");await expect(result).toContainText("150 units");await expect(result).toContainText("4 days short");
+ await page.getByText("Imported PO references (review required)",{exact:true}).click();
+ await expect(dialog).toContainText("P1");await expect(dialog).toContainText("Unknown");
+ await expect(page.getByLabel("Confirmed incoming quantity",{exact:true})).toHaveValue("50");
+ await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("inventory expiry groups and suggestions retain company scope on desktop and mobile",async({page})=>{
+ await page.route("**/api/pharmacy/inventory?**",r=>{
+  const params=new URL(r.request().url()).searchParams;
+  const tab=params.get("tab")??"reorder",bucket=params.get("expiryBucket")??"all";
+  const days=bucket==="expired"?-1:bucket==="180d"?180:90;
+  const isExpiry=tab==="expiring";
+  return r.fulfill({json:{asOf:"2026-08-31",totals:{stockPeriod:"2026-08",skus:1,value:1000,stockout:0,belowMin:0,overstock:1,slow:1,reorder:1,expired:1,expiring90:2,expiring180:3},stockout:[],belowMin:[],overstock:[],slowMoving:[],expiring:[],reorder:[],page:Number(params.get("page")??1),limit:10,total:1,[tab]:isExpiry?[{id:"lot:E",itemCode:"E",itemName:"Expiry product",daysToExpiry:days,expDate:"2026-11-29T00:00:00",balance:5,source:"lot",sourceFileName:"expiry-client.xlsx",bucket}]:[{itemCode:"A",itemName:"Inventory product",qty:100,amount:1000,avgDailySales:tab==="slowMoving"?0:10,coverDays:10,lastSale:"2026-08-31",flag:tab==="slowMoving"?"overstock":"ok",slowMoving:tab==="slowMoving",sourceFileName:"stock-client.xlsx"}]}});
+ });
+ await page.goto("/pharmacy/inventory?period=month&year=2026&month=8&company=zifam");
+ await expect(page.getByText("Review restock",{exact:true})).toBeVisible();
+ await expect(page.getByText("stock-client.xlsx",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Slow-moving",exact:true}).click();
+ await expect(page.getByText("Review marketing / transfer",{exact:true})).toBeVisible();
+ await expect(page.getByText(/No recorded sales in this period/)).toBeVisible();
+ await page.getByRole("button",{name:"Near-expiry",exact:true}).click();
+ const groups=page.getByLabel("Expiry groups",{exact:true});
+ for(const [name,bucket] of [["Expired (1)","expired"],["0–3 months (0–90 days) (2)","90d"],["3–6 months (91–180 days) (3)","180d"]]){
+  const request=page.waitForRequest(r=>r.url().includes("/api/pharmacy/inventory?")&&new URL(r.url()).searchParams.get("expiryBucket")===bucket&&new URL(r.url()).searchParams.get("company")==="zifam");
+  await groups.getByRole("button",{name,exact:true}).click();await request;
+  await expect(groups.getByRole("button",{name,exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByText("expiry-client.xlsx",{exact:true})).toBeVisible();
+  if(bucket==="expired")await expect(page.getByText(/Do not sell/)).toBeVisible();
+ }
+ await expect(page.getByText("2026-11-29",{exact:true})).toBeVisible();
+ await page.waitForTimeout(450);
+ await page.screenshot({path:"/tmp/bai-inventory-expiry-desktop.png",fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ for(const dark of [false,true]){
+  await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
+  await expect(groups.getByRole("button",{name:"3–6 months (91–180 days) (3)",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.waitForTimeout(250);
+  await page.screenshot({path:`/tmp/bai-inventory-expiry-mobile-${dark?"dark":"light"}.png`,fullPage:true});
+ }
+});
+
+test("import history shows recorded overwrite values and keeps approvals separate",async({page})=>{
+ const batch={id:"history-one",fileName:"Client corrected sales.xlsx",source:"dashboard",uploadedByName:"Client uploader",overwrite:true,status:"completed",startedAt:"2026-12-07T03:00:00Z",completedAt:"2026-12-07T03:01:00Z",createdCount:0,updatedCount:11,removedCount:0,restoredCount:0,errorMessage:null};
+ await page.route("**/api/pharmacy/import/history?**",r=>{
+  const params=new URL(r.request().url()).searchParams;
+  const batchId=params.get("batchId");const pageNumber=Number(params.get("page")??1);
+  return r.fulfill({json:batchId?{batch,changes:[{id:`change-${pageNumber}`,entity:"sales_line",recordLabel:pageNumber===1?"INV-100":"INV-200",kind:"updated",sourceSheet:"August Sales",before:{amount:100,qty:0},after:{amount:150,qty:5},changedFields:["amount","qty"]}],total:11,page:pageNumber,limit:10}:{batches:[batch],total:1,page:1,limit:10}});
+ });
+ await page.goto("/pharmacy/import");
+ await page.getByRole("button",{name:"Import history",exact:true}).click();
+ await expect(page).toHaveURL(/import-tab=history/);
+ await expect(page.getByText("Client corrected sales.xlsx",{exact:true})).toBeVisible();
+ await expect(page.getByText("Not recorded",{exact:true})).toBeVisible();
+ await expect(page.getByText(/Earlier uploads have no saved before\/after history/)).toBeVisible();
+ await page.getByRole("button",{name:"View changes",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Sales line: INV-100",exact:true})).toBeVisible();
+ await expect(page.getByRole("cell",{name:"100",exact:true})).toBeVisible();
+ await expect(page.getByRole("cell",{name:"150",exact:true})).toBeVisible();
+ await expect(page.getByRole("cell",{name:"0",exact:true})).toBeVisible();
+ await expect(page.getByText("Sheet: August Sales",{exact:true})).toBeVisible();
+ const filtered=page.waitForRequest(r=>r.url().includes("/import/history?")&&new URL(r.url()).searchParams.get("kind")==="updated");
+ await page.getByLabel("Change type",{exact:true}).getByRole("button",{name:"Changed",exact:true}).click();await filtered;
+ await page.getByRole("button",{name:"Next page",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Sales line: INV-200",exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ for(const dark of [false,true]){
+  await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`/tmp/bai-import-history-mobile-${dark?"dark":"light"}.png`,fullPage:true});
+ }
+});
+
+test("KPI source dialogs load lazily with the selected company and period",async({page})=>{
+ const requests:string[]=[];
+ await page.route("**/api/pharmacy/kpi-sources?**",r=>{
+  const params=new URL(r.request().url()).searchParams;requests.push(r.request().url());
+  const metric=params.get("metric")!;const pageNumber=Number(params.get("page")??1);
+  const unknown=pageNumber===2;
+  return r.fulfill({json:{metric,company:params.get("company"),period:"month",from:"2026-08-01",to:"2026-08-31",asOf:"2026-08-31",description:metric==="ar"?"Open receivables as of 2026-08-31. Older invoice dates included.":"Sales lines dated within the selected period.",stockPeriod:metric==="stock"?"2026-08":null,totalSources:26,totalRecords:30,amount:metric==="sales"?175:metric==="stock"?175:70,unavailableRecords:0,page:pageNumber,limit:25,rows:[{component:metric,fileName:unknown?null:"Client August.xlsx",sheetName:unknown?null:"August Sales",records:3,amount:175,unavailableRecords:0}]}});
+ });
+ await page.goto("/pharmacy?period=month&year=2026&month=8&company=zifam");
+ await expect(page.getByRole("button",{name:"View source for Sales",exact:true})).toBeVisible();expect(requests).toHaveLength(0);
+ await page.getByRole("button",{name:"View source for Sales",exact:true}).click();
+ const dialog=page.getByRole("dialog");await expect(dialog).toContainText("Sales sources");await expect(dialog).toContainText("Client August.xlsx");await expect(dialog).toContainText("August Sales");await expect(dialog).toContainText("Source total: 175 MMK");
+ expect(new URL(requests[0]).searchParams.get("reportAt")).toBe("2026-09-07T12:00:00.000Z");expect(new URL(requests[0]).searchParams.get("company")).toBe("zifam");expect(new URL(requests[0]).searchParams.get("month")).toBe("8");
+ await dialog.getByRole("button",{name:"Next page",exact:true}).click();await expect(dialog).toContainText("Source not recorded");await expect(dialog).toContainText("Sheet not recorded");await expect(dialog).toContainText("Source total: 175 MMK");
+ await page.keyboard.press("Escape");
+ await page.getByRole("button",{name:"View source for Stock Value",exact:true}).click();await expect(dialog).toContainText("Stock snapshot: 2026-08");
+ await page.setViewportSize({width:390,height:844});
+ for(const dark of [false,true]){
+  await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);await page.waitForTimeout(200);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await expect(dialog.getByText("Source total: 175 MMK",{exact:true})).toBeInViewport({ratio:1});
+  await page.screenshot({path:`/tmp/bai-kpi-source-mobile-${dark?"dark":"light"}.png`,fullPage:false});
+ }
+ await page.keyboard.press("Escape");await page.setViewportSize({width:1440,height:1000});
+ await page.getByRole("button",{name:"View source for AP Outstanding",exact:true}).click();await expect(dialog).toContainText("AP Outstanding sources");await expect(dialog).toContainText("70 MMK");
+ await page.keyboard.press("Escape");
+ await page.getByRole("combobox",{name:"Company",exact:true}).click();await page.getByRole("option",{name:"Other",exact:true}).click();
+ await page.getByRole("button",{name:"View source for Sales",exact:true}).click();
+ await expect(dialog).toContainText("differs from the displayed card");
+ expect(new URL(requests.at(-1)!).searchParams.get("company")).toBe("other");
 });

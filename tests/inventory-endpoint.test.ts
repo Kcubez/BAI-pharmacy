@@ -17,7 +17,7 @@ it("rejects unauthenticated requests without querying", async () => {
   expect(mocks.raw).not.toHaveBeenCalled();
 });
 it("rejects invalid pagination and sort", async () => {
-  for (const params of ["page=0", "sort=unsafe", "tab=unknown"]) {
+  for (const params of ["page=0", "sort=unsafe", "tab=unknown", "expiryBucket=unsafe"]) {
     expect((await GET(new NextRequest(`http://localhost/api/pharmacy/inventory?${params}`))).status).toBe(400);
   }
   expect(mocks.raw).not.toHaveBeenCalled();

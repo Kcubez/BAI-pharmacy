@@ -59,6 +59,7 @@ export function ServiceKpiCard({
   progressPercent,
   markerPercent = 100,
   emptyState,
+  sourceAction,
   accent,
 }: {
   title: string;
@@ -70,6 +71,7 @@ export function ServiceKpiCard({
   icon: LucideIcon;
   progressPercent?: number;
   markerPercent?: number;
+  sourceAction?: React.ReactNode;
   emptyState?: { asOf: string; description: string; href: string; actionLabel: string };
   accent: CardAccent;
 }) {
@@ -124,6 +126,7 @@ export function ServiceKpiCard({
       </div>
         </>
       )}
+      {sourceAction && <div className="mt-2">{sourceAction}</div>}
     </section>
   );
 }

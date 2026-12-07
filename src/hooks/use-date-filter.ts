@@ -168,8 +168,19 @@ export function useDateFilter(storageKey: string, options: DateFilterOptions = {
     const customTo = next.customTo ?? state.customTo;
     if (nextPeriod === "custom" && (!isDate(customFrom) || !isDate(customTo) || customFrom > customTo)) return;
     setIsReady(false);
-    const params = canonicalParams(searchParams, { period: nextPeriod, year, month, day, customFrom, customTo });
-    startTransition(() => router.replace(`${pathname}?${params.toString()}`, { scroll: false }));
+    // Native cutoff/company controls can update history before Next's search
+    // snapshot settles. Preserve their current URL values when applying dates.
+    const current = typeof window !== "undefined" && window.location.pathname === pathname
+      ? new URLSearchParams(window.location.search) : searchParams;
+    const params = canonicalParams(current, { period: nextPeriod, year, month, day, customFrom, customTo });
+    if (pathname.startsWith("/pharmacy")) {
+      // Pharmacy data is fetched by query hooks. Next's supported native
+      // history integration updates useSearchParams without an RSC navigation
+      // racing another cutoff/company history update.
+      window.history.replaceState(null, "", `${pathname}?${params}${window.location.hash}`);
+    } else {
+      startTransition(() => router.replace(`${pathname}?${params.toString()}`, { scroll: false }));
+    }
   }, [pathname, router, searchParams, state]);
 
   const { dateFrom, dateTo } = getPeriodRange(state.period, state.month, state.year, state.day, state.customFrom, state.customTo);

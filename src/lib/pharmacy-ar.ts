@@ -8,11 +8,8 @@ import { pharmacyPageSchema } from "@/lib/validations";
 import { AR_BUCKETS } from "@/lib/constants";
 export const AR_AGING_BUCKETS = AR_BUCKETS;
 export type ArSort = "priority" | "overdue" | "amount";
-export function validDateOnly(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date=new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value;
-}
+export { validDateOnly } from "@/lib/date-only";
+import { validDateOnly } from "@/lib/date-only";
 export function parseArParams(params: URLSearchParams, now=new Date()) {
   const company=pharmacyCompanySchema.safeParse(params.get("company")??"");
   const paging=pharmacyPageSchema.safeParse({page:params.get("page")??undefined,limit:params.get("limit")??undefined});
@@ -33,11 +30,10 @@ export interface ArPriorityRow {
   invoiceDate:string|null;dueDate:string|null;creditTerms:number|null;amount:number;overdueDays:number|null;
   paymentStatus:string|null;priority:number;bucket:string;
 }
-/** Dates are DATE parameters so host timezone cannot shift a reporting boundary. */
-export function arQueries(userId:string,input:ArParams,exportAll=false) {
- const {company,asOf,historical,from,to,period,search,page,limit,sort}=input;
+export function arEligibilitySql(userId:string,input:Pick<ArParams,"company"|"asOf"|"historical"|"from"|"to"|"period">) {
+ const {company,asOf,historical,from,to,period}=input;
  const invoicePeriod=period==="overall"?Prisma.empty:Prisma.sql`AND (invoice_date IS NULL OR (invoice_date::date>=${from}::date AND invoice_date::date<${to}::date))`;
- const ctes=Prisma.sql`WITH eligible AS (
+ return Prisma.sql`WITH eligible AS (
    SELECT *,COALESCE(due_date::date,invoice_date::date+credit_terms) AS effective_due,
      (invoice_date IS NULL OR payment_status='partial' OR (${historical} AND payment_status='paid' AND paid_date IS NULL)
        OR (${historical} AND COALESCE(return_amount,0)<>0) OR COALESCE(net_amount,amount) IS NULL) AS unavailable
@@ -46,7 +42,12 @@ export function arQueries(userId:string,input:ArParams,exportAll=false) {
      AND (payment_status IN ('pending','overdue','partial') OR (payment_status='paid' AND (paid_date::date>${asOf}::date OR (${historical} AND paid_date IS NULL))))
      AND (paid_date IS NULL OR paid_date::date>${asOf}::date OR payment_status='partial')
      ${invoicePeriod} ${companyWhere(Prisma.sql`company_name`,company)}
- ), aged AS (
+ )`;
+}
+/** Dates are DATE parameters so host timezone cannot shift a reporting boundary. */
+export function arQueries(userId:string,input:ArParams,exportAll=false) {
+ const {asOf,search,page,limit,sort}=input;
+ const ctes=Prisma.sql`${arEligibilitySql(userId,input)}, aged AS (
    SELECT *,COALESCE(net_amount,amount,0)::double precision AS outstanding,
      CASE WHEN effective_due IS NOT NULL THEN GREATEST(0,${asOf}::date-effective_due) END AS days_overdue
    FROM eligible

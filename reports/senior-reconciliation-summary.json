@@ -1,0 +1,69 @@
+[
+  {
+    "Issue": "iStock June",
+    "Excel": 551893415,
+    "Dashboard": 0,
+    "Difference": -551893415,
+    "Cause": "Sales History is detected as unknown and deliberately skipped by importer."
+  },
+  {
+    "Issue": "iStock July",
+    "Excel": 552165626,
+    "Dashboard": 0,
+    "Difference": -552165626,
+    "Cause": "Sales History is detected as unknown and deliberately skipped by importer."
+  },
+  {
+    "Issue": "iStock August",
+    "Excel": 602353834,
+    "Dashboard": 0,
+    "Difference": -602353834,
+    "Cause": "Sales History is detected as unknown and deliberately skipped by importer."
+  },
+  {
+    "Issue": "Mega July",
+    "Excel": 695848887.74,
+    "Dashboard": 694935387.74,
+    "Difference": -913500,
+    "Cause": "Invoice 139026001041 / ML1-G023892: zero-price bonus row wins; paid row skipped."
+  },
+  {
+    "Issue": "Mega August",
+    "Excel": 669843714.8,
+    "Dashboard": 668930214.8,
+    "Difference": -913500,
+    "Cause": "Invoice 139026001255 / ML1-G023892: zero-price bonus row wins; paid row skipped."
+  },
+  {
+    "Issue": "AR June invoice month",
+    "Excel": 2900500,
+    "Dashboard": 3074557,
+    "Difference": 174057,
+    "Cause": "Two old June rows remain but are absent from the August source sheet."
+  },
+  {
+    "Issue": "AR July invoice month",
+    "Excel": 78935529.7,
+    "Dashboard": 78955529.7,
+    "Difference": 20000,
+    "Cause": "Old rows +616000; company-key collision -255000; blank invoice skipped -341000."
+  },
+  {
+    "Issue": "AR August invoice month",
+    "Excel": 484517800.85,
+    "Dashboard": 472647374.85,
+    "Difference": -11870426,
+    "Cause": "Blank invoices -7620416; MegaSun row collision -4535370; old July-source rows +285360."
+  },
+  {
+    "Issue": "Company Health",
+    "Excel": 18,
+    "Dashboard": 14,
+    "Difference": -4,
+    "Cause": "Health is built from sales/AR activity; master-only companies not seeded."
+  },
+  {
+    "Issue": "As of Date live check",
+    "Cause": "After a native date edit the live URL and report both showed 2026-08-31. Programmatic fill changed the visible field without committing the URL. Deployed page lacks the latest local View source actions. Exact senior interaction still needs regression hardening."
+  }
+]
