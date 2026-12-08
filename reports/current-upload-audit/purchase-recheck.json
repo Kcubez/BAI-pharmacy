@@ -1,0 +1,52 @@
+{
+  "checkedAt": "2026-12-07T11:24:19.427Z",
+  "expectedRecords": 878,
+  "activeRecords": 878,
+  "mismatches": [],
+  "onlyMainInvoice": true,
+  "legacyActive": 0,
+  "missingInvoiceRecords": 14,
+  "zizawa": [
+    {
+      "invoice": "56008",
+      "net": 61869510,
+      "status": "overdue",
+      "source": "Invoice"
+    }
+  ],
+  "alvor": [
+    {
+      "invoice": "Not supplied",
+      "net": 5254500,
+      "status": "overdue"
+    }
+  ],
+  "openPayableRecords": 244,
+  "openPayableAmount": 1153002378.24,
+  "latestImports": [
+    {
+      "file": "June Purchase Order And Invoice2026.xlsx",
+      "status": "completed",
+      "removed": 181,
+      "created": 211,
+      "updated": 0,
+      "restored": 0
+    },
+    {
+      "file": "July Purchase Order And Invoice2026.xlsx",
+      "status": "completed",
+      "removed": 251,
+      "created": 241,
+      "updated": 0,
+      "restored": 0
+    },
+    {
+      "file": "August Purchase Order And Invoice2026.xlsx",
+      "status": "completed",
+      "removed": 420,
+      "created": 428,
+      "updated": 0,
+      "restored": 0
+    }
+  ]
+}

@@ -7,7 +7,7 @@ export const pharmacyKeys = {
   all: ["pharmacy"] as const,
   overview: (period: string, company = "") => [...pharmacyKeys.all, "overview-company-v4", period, company] as const,
   sales: (period: string, company = "") => [...pharmacyKeys.all, "sales-company-v2", period, company] as const,
-  ar: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "ar", period, page, limit] as const,
+  ar: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "ar-verified-v1", period, page, limit] as const,
   inventory: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "inventory-planning-v1", period, page, limit] as const,
   payables: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "payables", period, page, limit] as const,
   team: (period: string) => [...pharmacyKeys.all, "team", period] as const,
@@ -103,7 +103,16 @@ export interface PharmacyArRow {
   bucket: string;
 }
 
+export interface PharmacyArReviewRow {
+ id:string;companyName:string|null;customerName:string|null;invoiceNo:string;
+ invoiceDate:string|null;paidDate:string|null;amount:number|null;netAmount:number|null;returnAmount:number|null;
+ sourceFileName:string|null;sourceSheet:string|null;reasons:string[];
+}
 export interface PharmacyAr {
+  verified?: {total:{amount:number;count:number};current:{amount:number;count:number};overdue:{amount:number;count:number};unaged:{amount:number;count:number};buckets:Array<{bucket:string;count:number;amount:number}>};
+  review?: PharmacyArReviewRow[];
+  reviewPage?:number;
+  totalReview?:number;
   asOf?: string;
   available?: boolean;
   historical?: boolean;
@@ -312,10 +321,10 @@ export function usePharmacySales(period: string, enabled = true, company = "") {
   });
 }
 
-export function usePharmacyAr(period: string, page = 1, limit = 10, search = "", enabled = true, company = "", asOf = "", sort = "priority") {
+export function usePharmacyAr(period: string, page = 1, limit = 10, search = "", enabled = true, company = "", asOf = "", sort = "priority", reviewPage = 1) {
   return useQuery({
-    queryKey: [...pharmacyKeys.ar(period, page, limit), search, company, asOf, sort] as const,
-    queryFn: ({ signal }) => getJson<PharmacyAr>(`/api/pharmacy/ar-aging?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&company=${encodeURIComponent(company)}${asOf ? `&asOf=${encodeURIComponent(asOf)}` : ""}&sort=${sort}`, signal),
+    queryKey: [...pharmacyKeys.ar(period, page, limit), search, company, asOf, sort, reviewPage] as const,
+    queryFn: ({ signal }) => getJson<PharmacyAr>(`/api/pharmacy/ar-aging?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&company=${encodeURIComponent(company)}${asOf ? `&asOf=${encodeURIComponent(asOf)}` : ""}&sort=${sort}&reviewPage=${reviewPage}`, signal),
     staleTime: 30_000,
     enabled,
   });

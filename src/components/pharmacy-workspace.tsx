@@ -1,5 +1,7 @@
 "use client";
 
+import { PharmacyArReview } from "@/components/pharmacy-ar-review";
+
 import { inventoryAdvice, expiryAdvice } from "@/lib/pharmacy-inventory-advice";
 import { KpiSourceAction, PharmacyKpiSources } from "@/components/pharmacy-kpi-sources";
 import type { KpiSourceMetric } from "@/lib/pharmacy-kpi-source-types";
@@ -704,12 +706,14 @@ function ArView() {
   const { selectedAsOf, today, setAsOf } = usePharmacyAsOf();
   const exportReport = useExportPharmacyAr();
   const [page, setPage] = useQueryState("ar-page", parseAsInteger.withDefault(1));
+  const [reviewPage,setReviewPage]=useQueryState("ar-review-page",parseAsInteger.withDefault(1));
   const [limit, setLimit] = useQueryState("ar-limit", parseAsInteger.withDefault(10));
   const [sort, setSort] = useQueryState("ar-sort", parseAsStringEnum(["priority", "overdue", "amount"]).withDefault("priority"));
   const [search, setSearch] = useQueryState("ar-q", parseAsString.withDefault(""));
   const dq = useDebounce(search);
-  const q = usePharmacyAr(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company, selectedAsOf, sort);
-  const d = q.data?.asOf === selectedAsOf ? q.data : undefined;
+  const q = usePharmacyAr(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company, selectedAsOf, sort, reviewPage);
+  const raw = q.data?.asOf === selectedAsOf ? q.data : undefined;
+  const d = raw ? {...raw,...raw.verified} : undefined;
   const rows = d?.priority ?? [];
   const bucketColors = ["#10b981", "#0ea5e9", "#f59e0b", "#f97316", "#ef4444", "#991b1b"];
   const chartBuckets = [
@@ -752,20 +756,21 @@ function ArView() {
       <p className="text-xs leading-5 text-muted-foreground">As of Date and invoice dates are independent. Choose Overall to include older invoices. Reporting dates: UTC.</p>
       {(q.isPending || (q.isFetching && !d)) && <Loading />}
       {q.isError && <ErrorBox message="AR aging load မရပါ။" onRetry={() => q.refetch()} />}
-      {d?.available === false && <Alert>
+      {d?.available === false && <Alert variant="warning">
         <AlertTriangle className="h-4 w-4" />
-        <AlertTitle>Balance history unavailable for {d.asOf}</AlertTitle>
-        <AlertDescription>{d.reason} {d.unavailableCount} invoice(s) need review. Totals and export are withheld until the missing history is supplied.</AlertDescription>
+        <div className="min-w-0"><AlertTitle>Partial AR report for {d.asOf}</AlertTitle>
+        <AlertDescription>{d.unavailableCount} invoice(s) need review. The cards, aging and collection priority show verified invoices only. The full AR total cannot be confirmed yet. Excel includes a separate Needs review sheet.</AlertDescription></div>
       </Alert>}
-      {d && d.available !== false && (
+      {d && (
         <>
           <FadeIn className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-            <FinanceKpiCard label="Total AR" value={mmk(d.total.amount ?? 0)} unit={`${d.total.count} open`} detail={`As of ${d.asOf ?? selectedAsOf}`} status="Tracked" icon={Wallet} accentClass="border-l-sky-500" />
-            <FinanceKpiCard label="Overdue" value={mmk(d.overdue?.amount ?? d.buckets.reduce((s,b)=>s+b.amount,0))} detail="Prioritise collection activity" status="Review" icon={AlertTriangle} accentClass="border-l-red-500" />
-            <FinanceKpiCard label="Current" value={mmk(d.current.amount ?? 0)} unit={`${d.current.count} invoices`} detail="Within normal credit terms" status="Healthy" icon={TrendingUp} accentClass="border-l-emerald-500" />
-            <FinanceKpiCard label="90+ Days" value={mmk(d.buckets.find((b) => b.bucket === "90+")?.amount ?? 0)} detail="Highest aging exposure" status="Monitor" icon={Users} accentClass="border-l-amber-500" />
+            <FinanceKpiCard label={d.available === false ? "Verified AR subtotal" : "Total AR"} value={mmk(d.total.amount ?? 0)} unit={`${d.total.count} open`} detail={`As of ${d.asOf ?? selectedAsOf}`} status={d.available === false ? "Incomplete report" : "Tracked"} icon={Wallet} accentClass="border-l-sky-500" />
+            <FinanceKpiCard label={d.available === false ? "Verified overdue" : "Overdue"} value={mmk(d.overdue?.amount ?? d.buckets.reduce((s,b)=>s+b.amount,0))} detail="Prioritise collection activity" status="Review" icon={AlertTriangle} accentClass="border-l-red-500" />
+            <FinanceKpiCard label={d.available === false ? "Verified current" : "Current"} value={mmk(d.current.amount ?? 0)} unit={`${d.current.count} invoices`} detail="Within normal credit terms" status={d.available === false ? "Verified only" : "Healthy"} icon={TrendingUp} accentClass="border-l-emerald-500" />
+            <FinanceKpiCard label={d.available === false ? "Verified 90+ days" : "90+ Days"} value={mmk(d.buckets.find((b) => b.bucket === "90+")?.amount ?? 0)} detail="Highest aging exposure" status="Monitor" icon={Users} accentClass="border-l-amber-500" />
           </FadeIn>
-          {(d.unaged?.count ?? 0)>0 && <Alert><AlertTriangle className="h-4 w-4" /><AlertTitle>Due dates need review</AlertTitle><AlertDescription>{d.unaged?.count} invoice(s), {mmk(d.unaged?.amount ?? 0)} MMK, are included in Total AR but cannot be assigned to an aging bucket.</AlertDescription></Alert>}
+          {(d.unaged?.count ?? 0)>0 && <Alert><AlertTriangle className="h-4 w-4" /><AlertTitle>Due dates need review</AlertTitle><AlertDescription>{d.unaged?.count} invoice(s), {mmk(d.unaged?.amount ?? 0)} MMK, are included in the displayed subtotal but cannot be assigned to an aging bucket.</AlertDescription></Alert>}
+          {(d.unavailableCount ?? 0)>0 && <PharmacyArReview rows={d.review ?? []} total={d.totalReview ?? 0} scopeCount={d.unavailableCount ?? 0} page={d.reviewPage ?? 1} limit={d.limit} loading={q.isFetching} onPage={setReviewPage} onLimit={value=>{setLimit(value);setPage(1);setReviewPage(1);}} />}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
               <div className="flex items-center gap-3 mb-4 border-b-2 border-border pb-3">
@@ -798,7 +803,7 @@ function ArView() {
               <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center"><Users className="text-red-500 w-4 h-4" /></div>
             <div>
               <h3 className="font-bold text-foreground">Collection Priority</h3>
-              <p className="text-xs text-muted-foreground">Oldest overdue invoices first, then outstanding amount</p>
+              <p className="text-xs text-muted-foreground">{d.available === false ? "Verified invoices only. " : ""}Oldest overdue invoices first, then outstanding amount</p>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" disabled={exportReport.isPending || q.isFetching} onClick={()=>exportReport.mutate({period:periodKey,company:companyFilter.company,asOf:selectedAsOf,search:dq,sort})}>
@@ -807,7 +812,7 @@ function ArView() {
               <Input
                 placeholder="Search customer / invoice…"
                 value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); setReviewPage(1); }}
                 className="h-8 w-52 text-xs"
               />
               <Select value={sort} onValueChange={(v) => { if (v === "priority" || v === "overdue" || v === "amount") { setSort(v); setPage(1); } }}>
@@ -861,7 +866,7 @@ function ArView() {
                 total={d.totalPriority}
                 isLoading={q.isFetching && !q.isPending}
                 onPage={(p) => setPage(p)}
-                onLimit={(l) => { setLimit(l); setPage(1); }}
+                onLimit={(l) => { setLimit(l); setPage(1); setReviewPage(1); }}
               />
             )}
           </div>

@@ -2,6 +2,8 @@
 
 Checked production UI and the connected owner's database read-only. No business records were modified. Live data read at 10:22 UTC (17:22 Asia/Bangkok). All 17 expected uploads have completed import batches with no recorded row errors. A completed batch does not mean every source row was imported or supervisor-approved.
 
+Follow-up: the purchase source/import findings below were subsequently reconciled and verified at 18:24 Asia/Bangkok. See [purchase recheck](purchase-recheck.md). The remaining meeting requirements are unchanged.
+
 ## Senior's reported problems
 
 | Check                    |           June |           July |         August | Result                       |

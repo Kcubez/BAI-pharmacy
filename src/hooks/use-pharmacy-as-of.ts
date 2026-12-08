@@ -28,6 +28,7 @@ export function usePharmacyAsOf() {
     if (next.get("asOf") === value) return;
     next.set("asOf", value);
     next.delete("ar-page");
+    next.delete("ar-review-page");
     window.history.replaceState(null, "", `${window.location.pathname}?${next}${window.location.hash}`);
     window.dispatchEvent(new Event(changed));
   };

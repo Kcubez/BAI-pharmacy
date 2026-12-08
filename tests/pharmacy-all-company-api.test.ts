@@ -27,7 +27,7 @@ it.each([ar,ap,inventory,team])("requires a session before reading filtered data
 });
 it.each([ar,ap])("scopes every summary, count and priority query to the same canonical company",async handler=>{
   expect((await handler(req())).status).toBe(200);
-  expect(mocks.raw).toHaveBeenCalledTimes(3);
+  expect(mocks.raw).toHaveBeenCalledTimes(handler===ar?5:3);
   for(const [query] of mocks.raw.mock.calls){expect(query.values).toContain("zifam");expect(query.values).toContain("owner");expect(query.text).toContain("jsonb");}
   const keys=mocks.cached.mock.calls.map(c=>c[2]);
   await handler(req("Mega"));

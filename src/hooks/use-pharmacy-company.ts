@@ -35,7 +35,7 @@ export function usePharmacyCompany() {
     const query = new URLSearchParams(window.location.search);
     // Explicit empty value distinguishes All Companies from saved state.
     query.set("company", next);
-    for (const key of ["ar-page", "inv-page", "ap-page", "ap-supplier-page"]) query.delete(key);
+    for (const key of ["ar-page", "ar-review-page", "inv-page", "ap-page", "ap-supplier-page"]) query.delete(key);
     window.history.replaceState(null, "", `${window.location.pathname}?${query}`);
   }, [storageKey]);
   const options = useQuery({

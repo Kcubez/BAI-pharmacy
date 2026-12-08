@@ -43,8 +43,24 @@ it.skipIf(process.env.CHECK_AR_ASOF_SQL!=="1")("reconstructs settlements, inclus
  const exported=await readArReport("fixture",input("sort=amount&page=2&limit=2"),true);expect(exported.priority).toHaveLength(7);expect(exported.priority[0].id).toBe("current");
  const summary=await execute(pharmacyOpenArSummary(new Date("2026-09-01"),"fixture",["pending","overdue"],true,"zifam"));expect(summary[0]).toMatchObject({outstanding:960,overdue:370,unavailable:"0"});
  for(const company of ["mega","nnmm","hero","abc"]){const p=await readArReport("fixture",{...input(),company});expect(p.available).toBe(false);expect(p.total.amount).toBeNull();}
+ const mixed=await readArReport("fixture",{...input(),company:""});
+ expect(mixed.available).toBe(false);expect(mixed.total.amount).toBeNull();expect(mixed.verified.total).toEqual({amount:960,count:7});expect(mixed.totalReview).toBe(4);
+ expect(mixed.review.map(row=>row.id).sort()).toEqual(["missing-invoice","missing-payment","partial","return"]);
+ expect(mixed.review.find(row=>row.id==="return")?.reasons).toContain("missing_return_date");
+ const reviewPage=await readArReport("fixture",{...input(),company:"",reviewPage:2,limit:2});expect(reviewPage.review).toHaveLength(2);
+ const reviewSearch=await readArReport("fixture",{...input(),company:"",search:"ABC"});expect(reviewSearch.review.map(row=>row.id)).toEqual(["return"]);expect(reviewSearch.verified.total.amount).toBe(960);
  const monthly=await readArReport("fixture",{...input(),period:"month",from:"2026-08-01",to:"2026-09-01"});expect(monthly.total.amount).toBe(790);
  const missingMonthly=await readArReport("fixture",{...input(),company:"nnmm",period:"month",from:"2026-08-01",to:"2026-09-01"});expect(missingMonthly.available).toBe(false);
  const settled=await readArReport("fixture",{...input(),asOf:"2026-09-05"});expect(settled.priority.map(r=>r.id)).not.toContain("paid-later");
  const empty=await readArReport("fixture",{...input(),company:"absent"});expect(empty).toMatchObject({available:true,total:{count:0,amount:0}});
+},60000);
+
+it.skipIf(process.env.CHECK_AR_LIVE!=="1")("checks the actual June 30 return exception read-only",async()=>{
+ mocks.raw.mockImplementation(async(q:{text:string;values:unknown[]})=>(await pool.query(q.text,q.values)).rows);
+ try {
+  const data=await readArReport("f65gNBze08FouWrKvgjXMMuE4Zb4I5r8",parseArParams(new URLSearchParams("period=overall&asOf=2026-06-30"),new Date()));
+  expect(data.available).toBe(false);expect(data.total.amount).toBeNull();expect(data.verified.total.amount).toBeGreaterThan(0);expect(data.priority.length).toBeGreaterThan(0);
+  expect(data.review.find(row=>row.invoiceNo==="8952")).toMatchObject({amount:130500,returnAmount:46500,netAmount:84000,reasons:["missing_return_date"]});
+  console.log(JSON.stringify({asOf:data.asOf,verified:data.verified.total,reviewCount:data.unavailableCount,invoice:data.review.find(row=>row.invoiceNo==="8952")}));
+ } finally {mocks.raw.mockImplementation(execute);}
 },60000);

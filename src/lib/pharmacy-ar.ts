@@ -13,6 +13,7 @@ import { validDateOnly } from "@/lib/date-only";
 export function parseArParams(params: URLSearchParams, now=new Date()) {
   const company=pharmacyCompanySchema.safeParse(params.get("company")??"");
   const paging=pharmacyPageSchema.safeParse({page:params.get("page")??undefined,limit:params.get("limit")??undefined});
+  const reviewPaging=pharmacyPageSchema.parse({page:params.get("reviewPage")??undefined,limit:paging.success?paging.data.limit:10});
   const resolved=parsePeriodParams(params);
   if(resolved.period==="custom" && (!resolved.from || !resolved.to || !validDateOnly(resolved.from) || !validDateOnly(resolved.to) || resolved.from>resolved.to)) throw new Error("Invalid invoice-date range");
   const range=resolvePeriodRange(resolved);
@@ -20,7 +21,7 @@ export function parseArParams(params: URLSearchParams, now=new Date()) {
   const asOf=params.get("asOf")??today;
   const sort=params.get("sort")??"priority";
   if(!company.success || !paging.success || !validDateOnly(asOf) || asOf<"1900-01-01" || asOf>today || !["priority","overdue","amount"].includes(sort)) throw new Error("Invalid company, as-of date, sort or paging");
-  return {company:company.data,...paging.data,asOf,historical:asOf<today,sort:sort as ArSort,
+  return {company:company.data,...paging.data,reviewPage:reviewPaging.page,asOf,historical:asOf<today,sort:sort as ArSort,
     search:params.get("q")?.trim()??"",period:resolved.period,
     from:range.start.toISOString().slice(0,10),to:range.end.toISOString().slice(0,10)};
 }
@@ -30,13 +31,26 @@ export interface ArPriorityRow {
   invoiceDate:string|null;dueDate:string|null;creditTerms:number|null;amount:number;overdueDays:number|null;
   paymentStatus:string|null;priority:number;bucket:string;
 }
+export interface ArReviewRow {
+ id:string;companyName:string|null;customerName:string|null;invoiceNo:string;
+ invoiceDate:string|null;paidDate:string|null;amount:number|null;netAmount:number|null;returnAmount:number|null;
+ sourceFileName:string|null;sourceSheet:string|null;reasons:string[];
+}
+function uncertaintyReasons(historical:boolean) {
+ return Prisma.sql`array_remove(ARRAY[
+   CASE WHEN invoice_date IS NULL THEN 'missing_invoice_date' END,
+   CASE WHEN payment_status='partial' THEN 'partial_payment_history' END,
+   CASE WHEN ${historical} AND payment_status='paid' AND paid_date IS NULL THEN 'missing_paid_date' END,
+   CASE WHEN ${historical} AND COALESCE(return_amount,0)<>0 THEN 'missing_return_date' END,
+   CASE WHEN COALESCE(net_amount,amount) IS NULL THEN 'missing_amount' END
+ ]::text[],NULL)`;
+}
 export function arEligibilitySql(userId:string,input:Pick<ArParams,"company"|"asOf"|"historical"|"from"|"to"|"period">) {
  const {company,asOf,historical,from,to,period}=input;
  const invoicePeriod=period==="overall"?Prisma.empty:Prisma.sql`AND (invoice_date IS NULL OR (invoice_date::date>=${from}::date AND invoice_date::date<${to}::date))`;
  return Prisma.sql`WITH eligible AS (
    SELECT *,COALESCE(due_date::date,invoice_date::date+credit_terms) AS effective_due,
-     (invoice_date IS NULL OR payment_status='partial' OR (${historical} AND payment_status='paid' AND paid_date IS NULL)
-       OR (${historical} AND COALESCE(return_amount,0)<>0) OR COALESCE(net_amount,amount) IS NULL) AS unavailable
+     (cardinality(${uncertaintyReasons(historical)})>0) AS unavailable
    FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL
      AND (invoice_date::date<=${asOf}::date OR invoice_date IS NULL)
      AND (payment_status IN ('pending','overdue','partial') OR (payment_status='paid' AND (paid_date::date>${asOf}::date OR (${historical} AND paid_date IS NULL))))
@@ -70,15 +84,24 @@ export function arQueries(userId:string,input:ArParams,exportAll=false) {
     outstanding AS amount,days_overdue AS "overdueDays",payment_status AS "paymentStatus",bucket,
     (COALESCE(days_overdue,0)*ln(GREATEST(outstanding,0)+10))::double precision AS priority
     FROM balances WHERE ${filtered} ORDER BY ${order} LIMIT ${exportAll?50001:limit} OFFSET ${exportAll?0:(page-1)*limit}`,
+  review:Prisma.sql`${ctes} SELECT id,company_name AS "companyName",customer_name AS "customerName",invoice_no AS "invoiceNo",
+    to_char(invoice_date,'YYYY-MM-DD') AS "invoiceDate",to_char(paid_date,'YYYY-MM-DD') AS "paidDate",
+    amount,net_amount AS "netAmount",return_amount AS "returnAmount",source_file_name AS "sourceFileName",source_sheet AS "sourceSheet",
+    ${uncertaintyReasons(input.historical)} AS reasons
+    FROM balances WHERE unavailable ${searchFilter} ORDER BY invoice_date ASC NULLS FIRST,id
+    LIMIT ${exportAll?50001:limit} OFFSET ${exportAll?0:(input.reviewPage-1)*limit}`,
+  reviewCount:Prisma.sql`${ctes} SELECT count(*)::bigint AS count FROM balances WHERE unavailable ${searchFilter}`,
   count:Prisma.sql`${ctes} SELECT count(*)::bigint AS count FROM balances WHERE ${filtered}`,
  };
 }
 export async function readArReport(userId:string,input:ArParams,exportAll=false) {
  const queries=arQueries(userId,input,exportAll);
- const [summary,priority,count]=await Promise.all([
+ const [summary,priority,count,review,reviewCount]=await Promise.all([
   prisma.$queryRaw<Array<{bucket:string;count:bigint;amount:number}>>(queries.summary),
   prisma.$queryRaw<ArPriorityRow[]>(queries.priority),
   prisma.$queryRaw<Array<{count:bigint}>>(queries.count),
+  prisma.$queryRaw<ArReviewRow[]>(queries.review),
+  prisma.$queryRaw<Array<{count:bigint}>>(queries.reviewCount),
  ]);
  const get=(bucket:string)=>{const r=summary.find(r=>r.bucket===bucket);return {count:Number(r?.count??0),amount:Number(r?.amount??0)};};
  const unavailableCount=get("unavailable").count,available=unavailableCount===0;
@@ -90,5 +113,7 @@ export async function readArReport(userId:string,input:ArParams,exportAll=false)
   reason:available?null:"A reliable balance needs invoice dates, dated settlements, return adjustments and partial-payment details. The imported files do not contain enough history for this selection.",
   total:available?total:hidden,current:available?get("current"):hidden,overdue:available?overdue:hidden,
   unaged:available?get("unknown"):hidden,buckets:available?buckets:[],
-  page:input.page,limit:input.limit,totalPriority:available?Number(count[0]?.count??0):0,priority:available?priority:[]};
+  verified:{total,current:get("current"),overdue,unaged:get("unknown"),buckets},
+  review,reviewPage:input.reviewPage,totalReview:Number(reviewCount[0]?.count??0),
+  page:input.page,limit:input.limit,totalPriority:Number(count[0]?.count??0),priority};
 }

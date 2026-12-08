@@ -227,7 +227,7 @@ test("AR as-of date keeps company and invoice filters, exports, and marks unavai
  await page.route("**/api/pharmacy/ar-aging?**",r=>{
   const asOf=new URL(r.request().url()).searchParams.get("asOf");
   const available=asOf!=="2026-08-30";
-  return r.fulfill({json:{available,asOf,unavailableCount:available?0:1,reason:available?null:"Partial payment history missing.",buckets:[{bucket:"1-30",count:1,amount:100}],current:{amount:0,count:0},overdue:{amount:100,count:1},unaged:{amount:0,count:0},total:{amount:available?100:null,count:available?1:null},priority:[],totalPriority:0,page:1,limit:10}});
+  return r.fulfill({json:{available,asOf,unavailableCount:available?0:1,reason:available?null:"Return date missing.",buckets:[{bucket:"1-30",count:1,amount:100}],current:{amount:0,count:0},overdue:{amount:100,count:1},unaged:{amount:0,count:0},total:{amount:available?100:null,count:available?1:null},verified:{total:{amount:100,count:1},current:{amount:0,count:0},overdue:{amount:100,count:1},unaged:{amount:0,count:0},buckets:[{bucket:"1-30",count:1,amount:100}]},priority:[{id:"confirmed",customerName:"Verified customer",companyName:"Zifam",invoiceNo:"CONFIRMED",amount:100,overdueDays:10}],totalPriority:1,review:available?[]:[{id:"review",customerName:"Golden Crown Hospital",companyName:"LuckyDay",invoiceNo:"8952",invoiceDate:"2026-06-27",paidDate:"2026-08-05",amount:130500,returnAmount:46500,netAmount:84000,reasons:["missing_return_date"],sourceFileName:"jun july aug receivable.xlsx",sourceSheet:"August"}],reviewPage:1,totalReview:available?0:1,page:1,limit:10}});
  });
  await page.route("**/api/pharmacy/ar-aging/export?**",r=>r.fulfill({headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},body:Buffer.from("export-test")}));
  await page.goto("/pharmacy/ar?period=overall&company=zifam&ar-page=3");
@@ -254,10 +254,14 @@ test("AR as-of date keeps company and invoice filters, exports, and marks unavai
  expect(new URL(page.url()).searchParams.get("month")).toBe("11");
  await expect(page.getByLabel("As of Date",{exact:true})).toHaveValue("2026-08-31");
  await page.getByLabel("As of Date",{exact:true}).fill("2026-08-30");
- await expect(page.getByText("Balance history unavailable for 2026-08-30",{exact:true})).toBeVisible();
- await expect(page.getByRole("button",{name:"Export Excel",exact:true})).toHaveCount(0);
+ await expect(page.getByText("Partial AR report for 2026-08-30",{exact:true})).toBeVisible();
+ await expect(page.getByText("Verified AR subtotal",{exact:true})).toBeVisible();
+ await expect(page.getByText("Return date not supplied; historical balance cannot be confirmed",{exact:true})).toBeVisible();
+ await expect(page.getByText("Verified customer",{exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Export Excel",exact:true})).toBeEnabled();
  await expect(page.getByText("Total AR",{exact:true})).toHaveCount(0);
  await page.reload();await expect(page.getByLabel("As of Date",{exact:true})).toHaveValue("2026-08-30");
+ for(const dark of [false,true]){await page.setViewportSize({width:390,height:844});await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await page.screenshot({path:`/tmp/bai-partial-ar-${dark?"dark":"light"}.png`,fullPage:true});}
 });
 
 test("inventory order planning combines only explicitly confirmed quantities",async({page})=>{

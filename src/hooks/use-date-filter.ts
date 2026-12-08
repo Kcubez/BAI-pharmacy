@@ -173,6 +173,7 @@ export function useDateFilter(storageKey: string, options: DateFilterOptions = {
     const current = typeof window !== "undefined" && window.location.pathname === pathname
       ? new URLSearchParams(window.location.search) : searchParams;
     const params = canonicalParams(current, { period: nextPeriod, year, month, day, customFrom, customTo });
+    if(pathname === "/pharmacy/ar") { params.delete("ar-page"); params.delete("ar-review-page"); }
     if (pathname.startsWith("/pharmacy")) {
       // Pharmacy data is fetched by query hooks. Next's supported native
       // history integration updates useSearchParams without an RSC navigation
