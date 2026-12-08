@@ -1131,13 +1131,13 @@ function PayablesView() {
               <div className="w-8 h-8 rounded-full bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center"><Truck className="text-sky-500 w-4 h-4" /></div>
               <div>
                 <h3 className="font-bold text-foreground">Supplier Payable & Payment Priority</h3>
-                <p className="text-xs text-muted-foreground">overdue + in-time discount ဆုံးရှုံးနိုင်ခြေအလိုက် အရင်ပေး</p>
+                <p className="text-xs text-muted-foreground">Suppliers ranked by outstanding balance, highest first.</p>
               </div>
               <div className="ml-auto">
                 <Input
                   placeholder="Search supplier…"
                   value={search}
-                  onChange={(e) => { setSearch(e.target.value); setSupplierPage(1); }}
+                  onChange={(e) => { setSearch(e.target.value); setSupplierPage(1); setPage(1); }}
                   className="h-8 w-52 text-xs"
                 />
               </div>
@@ -1181,7 +1181,7 @@ function PayablesView() {
               <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center"><AlertTriangle className="text-red-500 w-4 h-4" /></div>
               <div>
                 <h3 className="font-bold text-foreground">Payment Priority Queue</h3>
-                <p className="text-xs text-muted-foreground">overdue + discount-at-risk score</p>
+                <p className="text-xs text-muted-foreground">Earliest due date first, then highest amount. Invoices without a due date appear last.</p>
               </div>
             </div>
             <div>
