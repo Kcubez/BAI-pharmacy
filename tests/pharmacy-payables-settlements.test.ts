@@ -17,3 +17,23 @@ it("retains paid dates and unknown dates in an owner/company/invoice-period scop
 });
 it("rejects an invalid view before querying invoices",async()=>{expect((await GET(req("invalid"))).status).toBe(400);expect(mocks.raw).not.toHaveBeenCalled();});
 it("requires authentication for settlement history",async()=>{mocks.session.mockResolvedValue(null);expect((await GET(req())).status).toBe(401);expect(mocks.raw).not.toHaveBeenCalled();});
+
+it("scopes historical payables by invoice and settlement date", async () => {
+  const request = new NextRequest(req("open").url + "&asOf=2026-08-31");
+  const response = await GET(request);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ asOf: "2026-08-31", historical: true, reviewCount: 0 });
+  const queries = mocks.raw.mock.calls.map(([query]) => query);
+  const balances = queries.find(query => query.text.includes("AS outstanding"));
+  expect(balances.values).toContain("2026-08-31");
+  expect(balances.text).toContain("invoice_date::date <=");
+  expect(balances.text).toContain("paid_date::date >");
+  expect(balances.text).toContain("status IN ('unpaid', 'overdue')");
+  expect(queries.some(query => query.text.includes("status = 'partial'"))).toBe(true);
+});
+
+it("rejects an invalid cutoff before querying open payables", async () => {
+  const request = new NextRequest(req("open").url + "&asOf=2026-02-30");
+  expect((await GET(request)).status).toBe(400);
+  expect(mocks.raw).not.toHaveBeenCalled();
+});

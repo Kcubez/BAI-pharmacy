@@ -17,7 +17,7 @@ const snapshot = () => new URLSearchParams(window.location.search).get("asOf") ?
 const serverSnapshot = () => null;
 
 /** Separate report cutoff from the invoice-date range. */
-export function usePharmacyAsOf() {
+export function usePharmacyAsOf(pageKeys: string[] = ["ar-page", "ar-review-page"]) {
   const params = useSearchParams();
   const liveValue = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const today = new Date().toISOString().slice(0, 10);
@@ -27,8 +27,7 @@ export function usePharmacyAsOf() {
     const next = new URLSearchParams(window.location.search);
     if (next.get("asOf") === value) return;
     next.set("asOf", value);
-    next.delete("ar-page");
-    next.delete("ar-review-page");
+    for (const key of pageKeys) next.delete(key);
     window.history.replaceState(null, "", `${window.location.pathname}?${next}${window.location.hash}`);
     window.dispatchEvent(new Event(changed));
   };

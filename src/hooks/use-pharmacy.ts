@@ -218,7 +218,9 @@ export interface PharmacyPayableRow {
 }
 
 export interface PharmacyPayables {
-  asOf?: string;
+  asOf: string;
+  historical: boolean;
+  reviewCount: number;
   totals: { outstanding: number; overdue: number; discountAtRisk: number; openCount: number };
   bySupplier: Array<{ supplier: string; outstanding: number; overdue: number; dueSoon: number; discountAtRisk: number; invoices: number }>;
   page: number;
@@ -344,12 +346,12 @@ export function usePharmacyInventory(period: string, page = 1, limit = 10, searc
   });
 }
 
-export function usePharmacyPayables(period: string, page = 1, limit = 10, search = "", enabled = true, company = "") {
+export function usePharmacyPayables(period: string, page = 1, limit = 10, search = "", enabled = true, company = "", asOf = "") {
   return useQuery({
-    queryKey: [...pharmacyKeys.payables(period, page, limit), "calendar-due-v2", search, company] as const,
-    queryFn: ({ signal }) => getJson<PharmacyPayables>(`/api/pharmacy/payables?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&company=${encodeURIComponent(company)}`, signal),
+    queryKey: [...pharmacyKeys.payables(period, page, limit), "as-of", search, company, asOf] as const,
+    queryFn: ({ signal }) => getJson<PharmacyPayables>(`/api/pharmacy/payables?${periodQuery(period)}&page=${page}&limit=${limit}&q=${encodeURIComponent(search)}&company=${encodeURIComponent(company)}${asOf ? `&asOf=${encodeURIComponent(asOf)}` : ""}`, signal),
     staleTime: 30_000,
-    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === company ? previous : undefined,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-2) === company && previousQuery?.queryKey.at(-1) === asOf ? previous : undefined,
     enabled,
   });
 }

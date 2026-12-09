@@ -1107,14 +1107,15 @@ function PayablesView() {
   const filter = useDateFilter("pharmacy_filter:payables", { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
+  const { selectedAsOf, today, setAsOf } = usePharmacyAsOf(["ap-page", "ap-supplier-page"]);
   const [page, setPage] = useQueryState("ap-page", parseAsInteger.withDefault(1));
   const [limit, setLimit] = useQueryState("ap-limit", parseAsInteger.withDefault(10));
   const [supplierPage, setSupplierPage] = useQueryState("ap-supplier-page", parseAsInteger.withDefault(1));
   const [supplierLimit, setSupplierLimit] = useQueryState("ap-supplier-limit", parseAsInteger.withDefault(10));
   const [search, setSearch] = useQueryState("ap-q", parseAsString.withDefault(""));
   const dq = useDebounce(search);
-  const q = usePharmacyPayables(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company);
-  const d = q.data;
+  const q = usePharmacyPayables(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company, selectedAsOf);
+  const d = q.data?.asOf === selectedAsOf ? q.data : undefined;
   const suppliers = d?.bySupplier ?? [];
   const supplierTotalPages = Math.max(1, Math.ceil(suppliers.length / supplierLimit));
   const safeSupplierPage = Math.min(Math.max(1, supplierPage), supplierTotalPages);
@@ -1122,17 +1123,39 @@ function PayablesView() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div>
+        <div className="min-w-0 xl:max-w-sm">
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">Supplier Payables</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Open supplier invoices and payment priority for the selected invoice period.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Outstanding invoices and payment priorities.</p>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <PharmacyCompanyFilter filter={companyFilter} />
-          <PeriodFilterBar filter={filter} isLoading={q.isFetching && !q.isPending} action={!companyFilter.company ? <ScopedDeleteButton scope="purchase" label="purchase data" /> : undefined} />
+        <div role="group" aria-label="Supplier Payables filters" className="w-full min-w-0 xl:w-auto xl:shrink-0">
+          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[160px_150px_200px_auto]">
+            <PharmacyCompanyFilter filter={companyFilter} className="w-full" />
+            <label className="min-w-0 space-y-2 text-xs font-medium text-muted-foreground">
+              <span className="block">As of Date</span>
+              <Input type="date" value={selectedAsOf} max={today} onChange={event => setAsOf(event.target.value)} className="h-10 w-full bg-card text-sm font-medium text-foreground shadow-none" />
+            </label>
+            <div className="min-w-0 space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">Invoice dates</p>
+              <PeriodFilterBar filter={filter} fullWidth isLoading={q.isFetching && !q.isPending} />
+            </div>
+            {!companyFilter.company && (
+              <div className="flex sm:justify-self-end">
+                <ScopedDeleteButton scope="purchase" label="purchase data" />
+              </div>
+            )}
+          </div>
         </div>
       </div>
-      {d?.asOf && <p className="text-xs text-muted-foreground">As of {d.asOf} · Current imported balances. Due today is not overdue. Due soon includes the next 7 days. Reporting dates: UTC.</p>}
-      {d && <PharmacyWorkspaceSources key={`${companyFilter.company}:${periodKey}`} metric="ap" period={periodKey} company={companyFilter.company} expectedAmount={dq ? undefined : d.totals.outstanding} note="Open invoice source files for the company/date selection, before supplier search. Due dates, credit terms and source sheets appear in the payment queue." />}
+      {d?.asOf && <p className="text-xs text-muted-foreground">As of {d.asOf} · Reporting dates filter invoice dates. Due soon runs through seven days after the selected date. Dates are UTC.</p>}
+      {d?.historical && <Alert>
+        <AlertTriangle className="size-4" />
+        <AlertTitle>Historical balances use imported invoice amounts and settlement dates</AlertTitle>
+        <AlertDescription>
+          {d.reviewCount > 0 && `${d.reviewCount} invoice(s) with incomplete dates or partial-payment history are excluded. `}
+          Dated returns, credits and other adjustments require a transaction history.
+        </AlertDescription>
+      </Alert>}
+      {d && !d.historical && <PharmacyWorkspaceSources key={`${companyFilter.company}:${periodKey}`} metric="ap" period={periodKey} company={companyFilter.company} expectedAmount={dq ? undefined : d.totals.outstanding} note="Open invoice source files for the company/date selection, before supplier search. Due dates, credit terms and source sheets appear in the payment queue." />}
       {d && <PharmacySupplierSettlements key={`settlements:${companyFilter.company}:${periodKey}`} period={periodKey} company={companyFilter.company}/>}
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="Payables load မရပါ။" onRetry={() => q.refetch()} />}
