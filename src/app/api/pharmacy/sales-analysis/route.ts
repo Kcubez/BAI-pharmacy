@@ -1,3 +1,4 @@
+import { salesCustomerAliases } from "@/lib/pharmacy-sales-customer-mapping";
 import { pharmacyCompanySchema, companyLabel } from "@/lib/pharmacy-company";
 import { auth } from "@/lib/auth";
 import { pharmacySalesAnalysis } from "@/generated/prisma/sql";
@@ -23,9 +24,9 @@ export async function GET(req: NextRequest) {
   if (!paging.success) return NextResponse.json({ message: paging.error.issues[0]?.message ?? "Invalid paging" }, { status: 400 });
 
   const topN = paging.data.limit;
-  const cacheKey = `sales-v3:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `sales-v4:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
-    const rows = await prisma.$queryRawTyped(pharmacySalesAnalysis(session.user.id, start, end, topN, company));
+    const rows = await prisma.$queryRawTyped(pharmacySalesAnalysis(session.user.id, start, end, topN, company, salesCustomerAliases(session.user.id)));
 
     const total = rows.find((row) => row.kind === "total");
     return {
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
       totals: { amount: Number(total?.amount ?? 0), qty: Number(total?.qty ?? 0), lines: Number(total?.lines ?? 0) },
       byCompany: rows.filter((row) => row.kind === "company").map((row) => ({ key: companyLabel(row.key ?? "unknown"), amount: Number(row.amount), qty: Number(row.qty), lines: Number(row.lines) })),
       byProduct: rows.filter((row) => row.kind === "product").map((row) => ({ key: row.key ?? "Unknown", name: row.name ?? row.key ?? "Unknown", amount: Number(row.amount), qty: Number(row.qty), foc: Number(row.foc), ret: Number(row.ret) })),
-      byCustomer: rows.filter((row) => row.kind === "customer").map((row) => ({ key: row.key ?? "Unknown", amount: Number(row.amount), lines: Number(row.lines) })),
+      byCustomer: rows.filter((row) => row.kind === "customer").map((row) => ({ key: row.key ?? "Unknown", sourceNames: row.name ? JSON.parse(row.name) as string[] : [], amount: Number(row.amount), lines: Number(row.lines) })),
       byChannel: rows.filter((row) => row.kind === "channel").map((row) => ({ key: row.key ?? "Unknown", amount: Number(row.amount), lines: Number(row.lines) })),
       trend: rows.filter((row) => row.kind === "trend").map((row) => ({ month: row.month ?? "", amount: Number(row.amount) })),
     };

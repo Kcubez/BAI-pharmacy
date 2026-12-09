@@ -684,7 +684,17 @@ function SalesView() {
                 <TableBody>
                   {d.byCustomer.slice(0, 12).map((r) => (
                     <TableRow key={r.key} className="hover:bg-muted/30 transition">
-                      <TableCell className="font-bold">{r.key}</TableCell>
+                      <TableCell className="font-bold">
+                        {r.key}
+                        {!!r.sourceNames?.some(name => name !== r.key) && (
+                          <details className="mt-1 text-xs font-normal text-muted-foreground">
+                            <summary className="cursor-pointer">Source names</summary>
+                            <ul className="mt-1 whitespace-normal">
+                              {r.sourceNames.map(name => <li key={name}>{name}</li>)}
+                            </ul>
+                          </details>
+                        )}
+                      </TableCell>
                       <TableCell className="text-right font-extrabold text-sky-600 dark:text-sky-400">{mmk(r.amount)}</TableCell>
                       <TableCell className="text-right text-muted-foreground font-bold">{r.lines}</TableCell>
                     </TableRow>

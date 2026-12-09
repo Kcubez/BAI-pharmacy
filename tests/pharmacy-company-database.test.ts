@@ -62,7 +62,7 @@ it.skipIf(process.env.CHECK_COMPANY_SQL !== "1")("scopes actual PostgreSQL aggre
   const start = new Date("2026-08-01"), end = new Date("2026-09-01"), asOf = new Date("2026-08-31T23:59:59Z"), expiry = new Date("2026-12-01");
   try {
     for (const [company, amount] of [["", 905], ["zifam", 235], ["mega", 40], ["hero", 80], ["nnmm", 90], ["kcl", 110], ["medizone", 120], ["other", 200], ["unknown", 30], ["absent", 0], ["x' OR 1=1 --", 0]] as const) {
-      const sales = await run(pharmacySalesAnalysis("fixture", start, end, 1, company));
+      const sales = await run(pharmacySalesAnalysis("fixture", start, end, 1, company, "{}"));
       expect(sales.find(r => r.kind === "total").amount).toBe(amount);
       const totals = (await run(pharmacyOverviewTotals("fixture", start, end, asOf, expiry, company)))[0];
       expect(totals.sales).toBe(amount);

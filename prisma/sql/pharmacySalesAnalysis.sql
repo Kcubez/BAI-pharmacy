@@ -3,8 +3,9 @@
 -- @param {DateTime} $2:start
 -- @param {DateTime} $3:end
 -- @param {Int} $4:topN
+-- @param {String} $6:customerAliases
 WITH base AS MATERIALIZED (
-        SELECT /* company-key:start Q0FTRSBXSEVOIHVwcGVyKHRyaW0ocy5jaGFubmVsKSkgSU4gKCdNQUVJJywgJ1pJRkFNJykgVEhFTiAnWmlmYW0nIFdIRU4gdXBwZXIodHJpbShzLmNoYW5uZWwpKSA9ICdNRUdBJyBUSEVOICdNZWdhJyBFTFNFIENPQUxFU0NFKE5VTExJRih0cmltKHMucHJpbmNpcGFsKSwgJycpLCAoU0VMRUNUIHAucHJpbmNpcGFsIEZST00gcGhhcm1hX3Byb2R1Y3QgcCBXSEVSRSBwLnVzZXJfaWQ9cy51c2VyX2lkIEFORCBwLmRlbGV0ZWRfYXQgSVMgTlVMTCBBTkQgKHAuaWQ9cy5wcm9kdWN0X2lkIE9SIChzLnByb2R1Y3RfaWQgSVMgTlVMTCBBTkQgcC5pdGVtX2NvZGU9cy5pdGVtX2NvZGUpKSBPUkRFUiBCWSBwLmlkIExJTUlUIDEpKSBFTkQ= */COALESCE(('{"nnmm":"nnmm","ninimyomyo":"nnmm","glanmark":"nnmm","hetero":"nnmm","himalaya":"nnmm","ipca":"nnmm","alvor":"alvor","alvorhealthcare":"alvor","ashro":"ashro","biosys":"biosys","hero":"hero","drreddy":"hero","drreddys":"hero","usv":"hero","wockhardt":"hero","kcl":"kcl","emcure":"kcl","icon":"kcl","iconsun":"kcl","giantwave":"giant wave","htatthihapaing":"htat thiha paing","hthp":"htat thiha paing","knowledgehouse":"knowledge house","luckyday":"lucky day","maharloka":"maharloka","medizone":"medizone","surgeway":"medizone","mega":"mega","megaad":"mega","megabc":"mega","megasun":"mega","rcp":"rcp","royalcareplus":"rcp","roasis":"roasis","zifam":"zifam","nova":"zifam","zizawa":"zizawa","abc":"abc"}'::jsonb ->> regexp_replace(regexp_replace(lower(trim(COALESCE(CASE WHEN upper(trim(s.channel)) IN ('MAEI', 'ZIFAM') THEN 'Zifam' WHEN upper(trim(s.channel)) = 'MEGA' THEN 'Mega' ELSE COALESCE(NULLIF(trim(s.principal), ''), (SELECT p.principal FROM pharma_product p WHERE p.user_id=s.user_id AND p.deleted_at IS NULL AND (p.id=s.product_id OR (s.product_id IS NULL AND p.item_code=s.item_code)) ORDER BY p.id LIMIT 1)) END, ''))), '\s+', ' ', 'g'), '[^a-z0-9]', '', 'g')), NULLIF(regexp_replace(regexp_replace(lower(trim(COALESCE(CASE WHEN upper(trim(s.channel)) IN ('MAEI', 'ZIFAM') THEN 'Zifam' WHEN upper(trim(s.channel)) = 'MEGA' THEN 'Mega' ELSE COALESCE(NULLIF(trim(s.principal), ''), (SELECT p.principal FROM pharma_product p WHERE p.user_id=s.user_id AND p.deleted_at IS NULL AND (p.id=s.product_id OR (s.product_id IS NULL AND p.item_code=s.item_code)) ORDER BY p.id LIMIT 1)) END, ''))), '\s+', ' ', 'g'), '^(zifam([[:space:]_-].*)?|nova)$', 'zifam'), ''), 'unknown')/* company-key:end */ AS principal, item_code, item_name, customer_name, channel, sale_date,
+        SELECT /* company-key:start Q0FTRSBXSEVOIHVwcGVyKHRyaW0ocy5jaGFubmVsKSkgSU4gKCdNQUVJJywgJ1pJRkFNJykgVEhFTiAnWmlmYW0nIFdIRU4gdXBwZXIodHJpbShzLmNoYW5uZWwpKSA9ICdNRUdBJyBUSEVOICdNZWdhJyBFTFNFIENPQUxFU0NFKE5VTExJRih0cmltKHMucHJpbmNpcGFsKSwgJycpLCAoU0VMRUNUIHAucHJpbmNpcGFsIEZST00gcGhhcm1hX3Byb2R1Y3QgcCBXSEVSRSBwLnVzZXJfaWQ9cy51c2VyX2lkIEFORCBwLmRlbGV0ZWRfYXQgSVMgTlVMTCBBTkQgKHAuaWQ9cy5wcm9kdWN0X2lkIE9SIChzLnByb2R1Y3RfaWQgSVMgTlVMTCBBTkQgcC5pdGVtX2NvZGU9cy5pdGVtX2NvZGUpKSBPUkRFUiBCWSBwLmlkIExJTUlUIDEpKSBFTkQ= */COALESCE(('{"nnmm":"nnmm","ninimyomyo":"nnmm","glanmark":"nnmm","hetero":"nnmm","himalaya":"nnmm","ipca":"nnmm","alvor":"alvor","alvorhealthcare":"alvor","ashro":"ashro","biosys":"biosys","hero":"hero","drreddy":"hero","drreddys":"hero","usv":"hero","wockhardt":"hero","kcl":"kcl","emcure":"kcl","icon":"kcl","iconsun":"kcl","giantwave":"giant wave","htatthihapaing":"htat thiha paing","hthp":"htat thiha paing","knowledgehouse":"knowledge house","luckyday":"lucky day","maharloka":"maharloka","medizone":"medizone","surgeway":"medizone","mega":"mega","megaad":"mega","megabc":"mega","megasun":"mega","rcp":"rcp","royalcareplus":"rcp","roasis":"roasis","zifam":"zifam","nova":"zifam","zizawa":"zizawa","abc":"abc"}'::jsonb ->> regexp_replace(regexp_replace(lower(trim(COALESCE(CASE WHEN upper(trim(s.channel)) IN ('MAEI', 'ZIFAM') THEN 'Zifam' WHEN upper(trim(s.channel)) = 'MEGA' THEN 'Mega' ELSE COALESCE(NULLIF(trim(s.principal), ''), (SELECT p.principal FROM pharma_product p WHERE p.user_id=s.user_id AND p.deleted_at IS NULL AND (p.id=s.product_id OR (s.product_id IS NULL AND p.item_code=s.item_code)) ORDER BY p.id LIMIT 1)) END, ''))), '\s+', ' ', 'g'), '[^a-z0-9]', '', 'g')), NULLIF(regexp_replace(regexp_replace(lower(trim(COALESCE(CASE WHEN upper(trim(s.channel)) IN ('MAEI', 'ZIFAM') THEN 'Zifam' WHEN upper(trim(s.channel)) = 'MEGA' THEN 'Mega' ELSE COALESCE(NULLIF(trim(s.principal), ''), (SELECT p.principal FROM pharma_product p WHERE p.user_id=s.user_id AND p.deleted_at IS NULL AND (p.id=s.product_id OR (s.product_id IS NULL AND p.item_code=s.item_code)) ORDER BY p.id LIMIT 1)) END, ''))), '\s+', ' ', 'g'), '^(zifam([[:space:]_-].*)?|nova)$', 'zifam'), ''), 'unknown')/* company-key:end */ AS principal, item_code, item_name, customer_name, channel, sale_date, ref_no,
           COALESCE(amount, 0)::double precision AS amount,
           COALESCE(sale_qty, 0)::double precision AS qty,
           COALESCE(foc_qty, 0)::double precision AS foc,
@@ -26,9 +27,14 @@ WITH base AS MATERIALIZED (
         FROM base GROUP BY 1 ORDER BY amount DESC LIMIT $4
       ),
       customer AS (
-        SELECT COALESCE(NULLIF(TRIM(customer_name), ''), 'Unknown') AS key,
-          SUM(amount)::double precision AS amount, COUNT(*)::bigint AS lines
-        FROM base GROUP BY 1 ORDER BY amount DESC LIMIT $4
+        SELECT COALESCE(
+          $6::jsonb ->> concat_ws('|', channel, sale_date::date::text, trim(ref_no), trim(customer_name)),
+          $6::jsonb ->> trim(customer_name),
+          NULLIF(trim(customer_name), ''), 'Unknown'
+        ) AS key,
+          SUM(amount)::double precision AS amount, COUNT(*)::bigint AS lines,
+          jsonb_agg(DISTINCT trim(customer_name)) FILTER (WHERE NULLIF(trim(customer_name), '') IS NOT NULL)::text AS source_names
+        FROM base GROUP BY 1 ORDER BY amount DESC, key LIMIT $4
       ),
       channel AS (
         SELECT channel AS key, SUM(amount)::double precision AS amount, COUNT(*)::bigint AS lines
@@ -44,6 +50,6 @@ WITH base AS MATERIALIZED (
       FROM base
       UNION ALL SELECT 'company', key, NULL, NULL, amount, qty, 0::double precision, 0::double precision, lines FROM company
       UNION ALL SELECT 'product', key, name, NULL, amount, qty, foc, ret, 0::bigint FROM product
-      UNION ALL SELECT 'customer', key, NULL, NULL, amount, 0::double precision, 0::double precision, 0::double precision, lines FROM customer
+      UNION ALL SELECT 'customer', key, source_names, NULL, amount, 0::double precision, 0::double precision, 0::double precision, lines FROM customer
       UNION ALL SELECT 'channel', key, NULL, NULL, amount, 0::double precision, 0::double precision, 0::double precision, lines FROM channel
       UNION ALL SELECT 'trend', NULL, NULL, month, amount, 0::double precision, 0::double precision, 0::double precision, 0::bigint FROM trend

@@ -82,7 +82,7 @@ export interface PharmacySales {
   totals: { amount: number; qty: number; lines: number };
   byCompany: Array<KeyAmount & { qty: number }>;
   byProduct: Array<{ key: string; name: string; amount: number; qty: number; foc: number; ret: number }>;
-  byCustomer: KeyAmount[];
+  byCustomer: Array<KeyAmount & { sourceNames?: string[] }>;
   byChannel: KeyAmount[];
   trend: Array<{ month: string; amount: number }>;
 }

@@ -59,7 +59,7 @@ it("filters sales server-side and returns the grouped company label", async () =
   const result = await (await sales(req("sales-analysis?company=ZIFAM-ERA&limit=10"))).json();
   expect(result.company).toBe("zifam");
   expect(result.byCompany[0].key).toBe("Zifam");
-  expect(mocks.raw.mock.calls[0][0].args.at(-1)).toBe("zifam");
+  expect(mocks.raw.mock.calls[0][0].args.slice(-2)).toEqual(["zifam", "{}"]);
 });
 it.each([overview, sales])("rejects an invalid company before running aggregates", async handler => {
   expect((await handler(req(`overview?company=${"x".repeat(201)}`))).status).toBe(400);
