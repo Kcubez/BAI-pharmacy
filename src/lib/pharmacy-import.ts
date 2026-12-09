@@ -3,6 +3,7 @@ import { ImportSourceError, snapshotPeriod, salesCoverage } from "@/lib/pharmacy
 import { companyEvidenceFromSheets, confirmedProductCompany, createCompanyMatcher, isStockArtifact } from "@/lib/pharmacy-product-company";
 import * as XLSX from "xlsx";
 import { pharmacyImportDb, importWrite, auditPharmacyImport } from "@/lib/pharmacy-import-audit";
+import { conflictingPoMetadata } from "@/lib/pharmacy-po-metadata";
 import { Prisma } from "@/generated/prisma/client";
 import { parseExcelDate } from "@/lib/demand-parser";
 import { restoreData } from "@/lib/soft-delete";
@@ -427,6 +428,9 @@ export interface ParsedPO {
   assignedStaff: string | null;
   poNumber: string;
   poDate: Date | null;
+  sourceStatus: string | null;
+  deliverDate: Date | null;
+  arrivalDate: Date | null;
   itemCode: string | null;
   itemName: string | null;
   qtyOrdered: number | null;
@@ -452,6 +456,9 @@ export function parsePOSheet(sheet: SheetRef, userId: string): ParsedPO[] {
         assignedStaff: get("assigned staff") ? String(get("assigned staff")).trim() : null,
         poNumber,
         poDate: parseExcelDate(get("po date")),
+        sourceStatus: String(get("status") ?? "").trim() || null,
+        deliverDate: parseExcelDate(get("deliver date")),
+        arrivalDate: parseExcelDate(get("arrival date")),
         itemCode,
         itemName: get("item name") ? String(get("item name")).trim() : null,
         qtyOrdered: toNumber(get("quantity ordered")),
@@ -625,6 +632,8 @@ export interface ParsedReceivable {
   creditTerms: number | null;
   amount: number | null;
   returnAmount: number | null;
+  returnDate: Date | null;
+  saleType: string | null;
   netAmount: number | null;
   paidDate: Date | null;
   paymentStatus: string | null;
@@ -667,6 +676,8 @@ export function parseReceivableSheet(sheet: SheetRef, userId: string): ParsedRec
         creditTerms: toNumber(get("credit terms")),
         amount: toNumber(get("amount")),
         returnAmount: toNumber(get("return amount")),
+        returnDate: parseExcelDate(get("returndate", "return date")),
+        saleType: String(get("status") ?? "").trim() || null,
         netAmount: toNumber(get("net amount", "amount")),
         paidDate: parseExcelDate(get("paid date")),
         paymentStatus,
@@ -1132,6 +1143,7 @@ export async function importPOSheet(
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
   const rows = parsePOSheet(sheet, userId);
+  const metadataConflicts = conflictingPoMetadata(rows);
   const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
   await prewarmCaches(
     ctx,
@@ -1150,6 +1162,7 @@ export async function importPOSheet(
     const data = {
       supplierId, supplierName: r.supplierName, companyName: r.companyName,
       assignedStaff: r.assignedStaff, poNumber: r.poNumber, poDate: r.poDate,
+      ...(!metadataConflicts.has(r.importKey) ? { sourceStatus: r.sourceStatus, deliverDate: r.deliverDate, arrivalDate: r.arrivalDate } : {}),
       productId, itemCode: r.itemCode, itemName: r.itemName,
       qtyOrdered: r.qtyOrdered, qtyDelivered: r.qtyDelivered, focQty: r.focQty,
       discountRate: r.discountRate, discountAmount: r.discountAmount,
@@ -1218,6 +1231,7 @@ export async function importInvoiceSheet(
       supplierId, supplierName: r.supplierName, companyName: r.supplierName,
       poNumber: r.poNumber, invoiceNumber: r.invoiceNumber,
       creditTermDays: r.creditTermDays, invoiceDate: r.invoiceDate,
+      paidDate: r.paidDate,
       arrivalDate: r.arrivalDate, dueDate: r.dueDate, amount: r.amount,
       dealerCommRate: r.dealerCommRate, dealerCommAmt: r.dealerCommAmt,
       inTimeDiscRate: r.inTimeDiscRate, inTimeDiscAmt: r.inTimeDiscAmt,
@@ -1349,7 +1363,7 @@ export async function importReceivableSheet(
       companyName: r.companyName, customerName: r.customerName, region: r.region,
       salesperson: r.salesperson, invoiceNo: r.invoiceNo, invoiceDate: r.invoiceDate,
       dueDate: r.dueDate, creditTerms: r.creditTerms, amount: r.amount,
-      returnAmount: r.returnAmount, netAmount: r.netAmount, paidDate: r.paidDate,
+      returnAmount: r.returnAmount, returnDate: r.returnDate, saleType: r.saleType, netAmount: r.netAmount, paidDate: r.paidDate,
       paymentStatus, overdueDays, bank: r.bank,
       sourceFileName, sourceSheet: sheet.sheetName, ...ctx.restore,
     };

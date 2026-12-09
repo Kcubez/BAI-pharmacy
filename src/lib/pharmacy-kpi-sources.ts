@@ -56,7 +56,7 @@ export function kpiSourcesQuery(userId:string,input:KpiSourceParams) {
       ${companyWhere(Prisma.sql`(SELECT p.principal FROM pharma_product p WHERE p.user_id=s.user_id AND p.deleted_at IS NULL
         AND (p.id=s.product_id OR (s.product_id IS NULL AND p.item_code=s.item_code)) ORDER BY p.id LIMIT 1)`,company)}`;
   const ar=Prisma.sql`SELECT 'ar'::text AS component,source_file_name,source_sheet,
-    COALESCE(net_amount,amount,0)::double precision AS amount,unavailable,NULL::text AS stock_period FROM eligible`;
+    effective_outstanding AS amount,unavailable,NULL::text AS stock_period FROM eligible WHERE unavailable OR effective_outstanding<>0`;
   const eligibility=metric==="ar" ? Prisma.sql`${arEligibilitySql(userId,{company,asOf,historical,period:"overall",from:"1900-01-01",to:"9999-12-31"})},` : Prisma.sql`WITH`;
   const contributions=metric==="sales"?sales:metric==="collection"?collection:metric==="purchases"?purchases:metric==="ap"?ap:metric==="stock"?stock:metric==="ar"?ar:Prisma.sql`${collection} UNION ALL ${purchases}`;
   const signed=metric==="comparison" ? Prisma.sql`CASE WHEN component='purchases' THEN -amount ELSE amount END` : Prisma.sql`amount`;

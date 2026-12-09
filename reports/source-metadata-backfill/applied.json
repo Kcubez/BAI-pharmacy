@@ -1,0 +1,137 @@
+{
+  "mode": "applied",
+  "owner": "f65gNBze08FouWrKvgjXMMuE4Zb4I5r8",
+  "checkedAt": "2026-12-09T04:06:00.835Z",
+  "sources": [
+    {
+      "file": "data-files/03-receivable/jun july aug receivable.xlsx",
+      "sha256": "7b2e9179f1e75fab88667f89e9facac1838bf3faa91d25a679277225958ed65f"
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sha256": "a7a8be1b05daa965365ba951aae63b7635fcb121efaf83d86212b37acbe5b017"
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sha256": "0e7061d0b9c166de2ea7b83303fe65688e46a41463c508d5be5a50b3dc20d0f3"
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sha256": "6e1e8a37000c49f06a347b0fd2756d4c0a1999efddc96ae735ffc2a4afb264f6"
+    }
+  ],
+  "tables": {
+    "receivable": {
+      "active": 2654,
+      "rowsToFill": 52,
+      "fields": {
+        "return_date": 8,
+        "sale_type": 48
+      }
+    },
+    "purchase_invoice": {
+      "active": 878,
+      "rowsToFill": 634,
+      "fields": {
+        "paid_date": 634
+      }
+    },
+    "purchase_order": {
+      "active": 1719,
+      "rowsToFill": 1709,
+      "fields": {
+        "source_status": 1709,
+        "deliver_date": 1613,
+        "arrival_date": 1574
+      }
+    }
+  },
+  "conflicts": [
+    {
+      "table": "purchase_order",
+      "id": "cmxd3wort00d307jnujnw4bc9",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-GW-026:noline",
+      "sourceFile": "August Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "Auguest PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3wort00d607jn4h26mubq",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-GW-026:GW048",
+      "sourceFile": "August Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "Auguest PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3woru00dx07jnskg7e1wa",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-USV-063:U003",
+      "sourceFile": "August Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "Auguest PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3worw00hi07jnqm8koaoc",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-KH-091:KH77",
+      "sourceFile": "August Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "Auguest PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3worw00hj07jn445dmase",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-KH-091:KH97",
+      "sourceFile": "August Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "Auguest PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3worw00hk07jn5pns5qx8",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-KH-091:noline",
+      "sourceFile": "August Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "Auguest PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3woz800qf07jn50zte10e",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-GW-029:noline",
+      "sourceFile": "August Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "Auguest PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3x5gh015a07jnykmivbj9",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-GW-024:GW134",
+      "sourceFile": "July Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "July PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3x5gi018e07jn3qt0e6d4",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-MG-168:LUP-E025812",
+      "sourceFile": "July Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "July PO",
+      "reason": "Conflicting source rows"
+    },
+    {
+      "table": "purchase_order",
+      "id": "cmxd3xlwb01p407jn0pnv1hjp",
+      "importKey": "ph:po:f65gNBze08FouWrKvgjXMMuE4Zb4I5r8:PO-HTR-024:noline",
+      "sourceFile": "June Purchase Order And Invoice2026.xlsx",
+      "sourceSheet": "June PO",
+      "reason": "Conflicting source rows"
+    }
+  ],
+  "unmatched": {
+    "receivable": 0,
+    "purchase_invoice": 0,
+    "purchase_order": 0
+  },
+  "batchId": "metadata-ade96564-4256-47d9-8310-1dc8046c5eba"
+}

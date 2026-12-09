@@ -90,6 +90,9 @@ it.skipIf(process.env.CHECK_IMPORT_AUDIT!=="1")("records exact committed changes
    expect(arImport.summaries.filter(row=>row.created>0).map(row=>row.sheetName)).toEqual(["August"]);
    const debts=await tx.receivable.findMany({where:{userId,deletedAt:null}});
    expect(debts.length).toBe(2654);
+   expect(debts.filter(row=>row.returnDate)).toHaveLength(8);
+   expect(debts.filter(row=>row.saleType==="Consignment")).toHaveLength(46);
+   expect(debts.find(row=>row.invoiceNo==="8952")?.returnDate).toBeNull();
    expect(debts.some(row=>row.invoiceNo==="legacy-old")).toBe(false);
    for(const [month,total] of [[6,2900500],[7,78935529.7],[8,484517800.85]]) {
     expect(debts.filter(row=>row.invoiceDate!.getUTCMonth()+1===month && ["pending","overdue"].includes(row.paymentStatus!)).reduce((sum,row)=>sum+(row.netAmount??row.amount??0),0)).toBeCloseTo(total,2);

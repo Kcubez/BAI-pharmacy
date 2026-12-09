@@ -1,0 +1,3654 @@
+{
+  "arStatus": [
+    {
+      "sheet": "July",
+      "status": {
+        "Consignment": 47,
+        "Waiting list": 2
+      },
+      "person": {
+        "Moe Akari": 1,
+        "MaSandi": 1,
+        "KyawAgSoe": 1
+      },
+      "missingInvoice": 21
+    },
+    {
+      "sheet": "June",
+      "status": {
+        "Consignment": 13,
+        "Waiting list": 2
+      },
+      "person": {
+        "Moe Akari": 1
+      },
+      "missingInvoice": 12
+    },
+    {
+      "sheet": "August",
+      "status": {
+        "Consignment": 46,
+        "Waiting list": 2
+      },
+      "person": {
+        "Moe Akari": 1
+      },
+      "missingInvoice": 60
+    }
+  ],
+  "poCompleteness": [
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Auguest PO",
+      "pending": 102,
+      "pendingMissingOrdered": 0,
+      "pendingMissingDelivered": 102,
+      "pendingArrivalDate": 0,
+      "receivedMissingDelivered": 70
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "July PO",
+      "pending": 93,
+      "pendingMissingOrdered": 0,
+      "pendingMissingDelivered": 93,
+      "pendingArrivalDate": 0,
+      "receivedMissingDelivered": 45
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "June PO",
+      "pending": 162,
+      "pendingMissingOrdered": 0,
+      "pendingMissingDelivered": 162,
+      "pendingArrivalDate": 0,
+      "receivedMissingDelivered": 90
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "June PO",
+      "pending": 162,
+      "pendingMissingOrdered": 0,
+      "pendingMissingDelivered": 162,
+      "pendingArrivalDate": 0,
+      "receivedMissingDelivered": 90
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "July PO",
+      "pending": 93,
+      "pendingMissingOrdered": 0,
+      "pendingMissingDelivered": 93,
+      "pendingArrivalDate": 0,
+      "receivedMissingDelivered": 45
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "August PO",
+      "pending": 102,
+      "pendingMissingOrdered": 0,
+      "pendingMissingDelivered": 102,
+      "pendingArrivalDate": 0,
+      "receivedMissingDelivered": 70
+    }
+  ],
+  "references": [
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "columns": [
+        "Supplier Name",
+        "Credit term",
+        null,
+        "Company Name",
+        "Sub Category",
+        "Commision",
+        "In TimeDiscount",
+        null,
+        null,
+        null,
+        "Staff",
+        null,
+        "Company Name",
+        null,
+        "Approved By",
+        null,
+        "Car Gate",
+        null,
+        "PO Status",
+        null,
+        null,
+        null,
+        "comm",
+        null,
+        "duedate",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "approvalValues": [],
+      "poStatuses": [
+        "Pending",
+        "Received",
+        "Not Delivered"
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "columns": [
+        "Supplier Name",
+        "Credit term",
+        null,
+        "Company Name",
+        "Sub Category",
+        "Commision",
+        "In TimeDiscount",
+        null,
+        null,
+        null,
+        "Staff",
+        null,
+        "Company Name",
+        null,
+        "Approved By",
+        null,
+        "Car Gate",
+        null,
+        "PO Status",
+        null,
+        null,
+        null,
+        "comm",
+        null,
+        "duedate",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "approvalValues": [],
+      "poStatuses": [
+        "Pending",
+        "Received",
+        "Not Delivered"
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "columns": [
+        "Supplier Name",
+        "Credit term",
+        null,
+        "Staff",
+        null,
+        "Company Name",
+        null,
+        "Approved By",
+        null,
+        "Car Gate",
+        null,
+        "PO Status",
+        null,
+        null,
+        null,
+        "comm",
+        null,
+        "duedate",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "approvalValues": [],
+      "poStatuses": [
+        "Pending",
+        "Received",
+        "Not Delivered"
+      ]
+    }
+  ],
+  "returns": [
+    {
+      "file": "data-files/05-lots-returns/RETURN QTY BY DETAIL(JUN-AUG).xlsx",
+      "header": [
+        null,
+        " Code",
+        "",
+        "",
+        "",
+        "Description",
+        "",
+        "",
+        "",
+        "",
+        "Date",
+        "",
+        "Qty",
+        "",
+        "Sale Price",
+        "Amount",
+        "",
+        "Type",
+        ""
+      ],
+      "dates": [
+        {
+          "date": 46182,
+          "amount": 207000,
+          "type": "16.67%"
+        },
+        {
+          "date": 46182,
+          "amount": 297000,
+          "type": "9.09%"
+        },
+        {
+          "date": 46182,
+          "amount": 120000,
+          "type": "16.67%"
+        },
+        {
+          "date": 46189,
+          "amount": 96800,
+          "type": "9.09%"
+        },
+        {
+          "date": 46189,
+          "amount": 282000,
+          "type": "16.67%"
+        },
+        {
+          "date": 46191,
+          "amount": 500000,
+          "type": ""
+        },
+        {
+          "date": 46191,
+          "amount": 640000,
+          "type": ""
+        },
+        {
+          "date": 46195,
+          "amount": 330000,
+          "type": "66.67%"
+        },
+        {
+          "date": 46217,
+          "amount": 620000,
+          "type": "10%"
+        },
+        {
+          "date": 46217,
+          "amount": 42000,
+          "type": ""
+        },
+        {
+          "date": 46224,
+          "amount": 42000,
+          "type": ""
+        },
+        {
+          "date": 46217,
+          "amount": 150000,
+          "type": ""
+        },
+        {
+          "date": 46220,
+          "amount": 450000,
+          "type": ""
+        },
+        {
+          "date": 46217,
+          "amount": 63000,
+          "type": ""
+        },
+        {
+          "date": 46224,
+          "amount": 63000,
+          "type": ""
+        },
+        {
+          "date": 46217,
+          "amount": 105000,
+          "type": ""
+        },
+        {
+          "date": 46217,
+          "amount": 91800,
+          "type": ""
+        },
+        {
+          "date": 46217,
+          "amount": 48300,
+          "type": ""
+        },
+        {
+          "date": 46217,
+          "amount": 23100,
+          "type": ""
+        },
+        {
+          "date": 46220,
+          "amount": 75000,
+          "type": ""
+        },
+        {
+          "date": 46220,
+          "amount": 115500,
+          "type": ""
+        },
+        {
+          "date": 46227,
+          "amount": 43000,
+          "type": ""
+        },
+        {
+          "date": 46241,
+          "amount": 46500,
+          "type": ""
+        },
+        {
+          "date": 46242,
+          "amount": 120000,
+          "type": "16.67%"
+        },
+        {
+          "date": 46246,
+          "amount": 21000,
+          "type": ""
+        },
+        {
+          "date": 46253,
+          "amount": 119425,
+          "type": ""
+        }
+      ]
+    }
+  ],
+  "ledger": [
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger report",
+      "header": [
+        [
+          "PURCHASE INVOICE(KZS)",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "PURCHASE ORDER (MEE PHYO)",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "Company",
+          "person",
+          "opening",
+          "Return",
+          "Total",
+          "August Purchase",
+          "Bank Transfer",
+          "Paid",
+          "Unpaid",
+          "Overdue",
+          "Total Payable",
+          "Stock1",
+          "Stock2",
+          "Stock3",
+          "Stock4",
+          "pay-stock4",
+          null,
+          "Company",
+          "Received",
+          "TAX",
+          "Total",
+          "FIRST WEEK DIFF",
+          "FIRST WEEK REASON",
+          "Column1"
+        ]
+      ],
+      "formulaExamples": [
+        {
+          "cell": "E3",
+          "formula": "SUMIFS(Invoice!I:I,Invoice!C:C,Table2[[#This Row],[Company]])"
+        },
+        {
+          "cell": "F3",
+          "formula": "Table2[[#This Row],[Total]]-Table2[[#This Row],[opening]]-Table2[[#This Row],[Return]]"
+        },
+        {
+          "cell": "G3",
+          "formula": "VLOOKUP(Table2[[#This Row],[Company]],[1]EDM!$A:$B,2,0)"
+        },
+        {
+          "cell": "H3",
+          "formula": "SUMIFS(Invoice!I:I,Invoice!C:C,Table2[[#This Row],[Company]],Invoice!W:W,Table2[[#Headers],[Paid]])"
+        },
+        {
+          "cell": "I3",
+          "formula": "SUMIFS(Invoice!I:I,Invoice!C:C,Table2[[#This Row],[Company]],Invoice!W:W,Table2[[#Headers],[Unpaid]])"
+        },
+        {
+          "cell": "J3",
+          "formula": "SUMIFS(Invoice!I:I,Invoice!C:C,Table2[[#This Row],[Company]],Invoice!W:W,Table2[[#Headers],[Overdue]])"
+        },
+        {
+          "cell": "K3",
+          "formula": "Table2[[#This Row],[Unpaid]]+Table2[[#This Row],[Overdue]]"
+        },
+        {
+          "cell": "M3",
+          "formula": "VLOOKUP(Table2[[#This Row],[Company]],'[2]Stock Decision Report'!$A:$C,3,0)"
+        },
+        {
+          "cell": "N3",
+          "formula": "VLOOKUP(Table2[[#This Row],[Company]],'[3]Stock Decision Report'!$A:$C,3,0)"
+        },
+        {
+          "cell": "P3",
+          "formula": "Table2[[#This Row],[Total Payable]]-Table2[[#This Row],[Stock4]]"
+        },
+        {
+          "cell": "S3",
+          "formula": "SUMIFS('Auguest PO'!Q:Q,'Auguest PO'!E:E,Table6[[#This Row],[Company]],'Auguest PO'!U:U,Table6[[#Headers],[Received]])"
+        },
+        {
+          "cell": "T3",
+          "formula": "SUMIFS('Auguest PO'!R:R,'Auguest PO'!E:E,Table6[[#This Row],[Company]])"
+        }
+      ],
+      "formulaCount": 333
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger Report",
+      "header": [
+        [
+          "PURCHASE INVOICE(KZS)",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "PURCHASE ORDER (MEE PHYO)",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "Company",
+          "person",
+          "opening",
+          "Return",
+          "Total",
+          "July Purchase",
+          "Bank Transfer",
+          "Paid",
+          "Unpaid",
+          "Overdue",
+          "Total Payable",
+          "Stock1",
+          "Stock2",
+          "Stock3",
+          "Stock4",
+          "Pay-Stock4",
+          null,
+          "Company",
+          "Received",
+          "TAX",
+          "Total",
+          "FIRST WEEK DIFF",
+          "FIRST WEEK REASON",
+          "Column1"
+        ]
+      ],
+      "formulaExamples": [
+        {
+          "cell": "E3",
+          "formula": "SUMIFS(Table1[Amount],Table1[Company Name],Table4[[#This Row],[Company]])"
+        },
+        {
+          "cell": "F3",
+          "formula": "Table4[[#This Row],[Total]]-Table4[[#This Row],[opening]]-Table4[[#This Row],[Return]]"
+        },
+        {
+          "cell": "G3",
+          "formula": "VLOOKUP(Table4[[#This Row],[Company]],'[1]Summary Report'!$A:$B,2,0)"
+        },
+        {
+          "cell": "H3",
+          "formula": "SUMIFS(Invoice!I:I,Invoice!C:C,Table4[[#This Row],[Company]],Invoice!W:W,Table4[[#Headers],[Paid]])"
+        },
+        {
+          "cell": "I3",
+          "formula": "SUMIFS(Invoice!I:I,Invoice!C:C,Table4[[#This Row],[Company]],Invoice!W:W,Table4[[#Headers],[Unpaid]])"
+        },
+        {
+          "cell": "J3",
+          "formula": "SUMIFS(Invoice!I:I,Invoice!C:C,Table4[[#This Row],[Company]],Invoice!W:W,Table4[[#Headers],[Overdue]])"
+        },
+        {
+          "cell": "K3",
+          "formula": "Table4[[#This Row],[Unpaid]]+Table4[[#This Row],[Overdue]]"
+        },
+        {
+          "cell": "P3",
+          "formula": "Table4[[#This Row],[Total Payable]]-Table4[[#This Row],[Stock4]]"
+        },
+        {
+          "cell": "S3",
+          "formula": "SUMIFS('July PO'!R:R,'July PO'!E:E,Table3[[#This Row],[Company]],'July PO'!V:V,Table3[[#Headers],[Received]])"
+        },
+        {
+          "cell": "T3",
+          "formula": "SUMIFS('July PO'!S:S,'July PO'!E:E,Table3[[#This Row],[Company]])"
+        },
+        {
+          "cell": "U3",
+          "formula": "Table3[[#This Row],[Received]]+Table3[[#This Row],[TAX]]"
+        },
+        {
+          "cell": "V3",
+          "formula": "Table4[[#This Row],[July Purchase]]-Table3[[#This Row],[Total]]"
+        }
+      ],
+      "formulaCount": 296
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Payable summary",
+      "header": [
+        [
+          "Payable Summary",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "Company",
+          "person",
+          "Opening",
+          "June Purchase",
+          "Payment",
+          "Closing Payable",
+          "Credit Term",
+          "Due This Week",
+          "Column1",
+          null,
+          null,
+          null,
+          "Company Name",
+          "Person",
+          "Stock Value",
+          "Stock Cover"
+        ]
+      ],
+      "formulaExamples": [
+        {
+          "cell": "G3",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G4",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G5",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G6",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G7",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G8",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G9",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G10",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G11",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G12",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G13",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        },
+        {
+          "cell": "G14",
+          "formula": "VLOOKUP(Table9[[#This Row],[Company]],COA!A:B,2,0)"
+        }
+      ],
+      "formulaCount": 25
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger Report",
+      "header": [
+        [
+          "PURCHASE INVOICE(KZS)",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "PURCHASE ORDER (MEE PHYO)",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "Company",
+          "person",
+          "opening",
+          "Return",
+          "Total",
+          "June Purchase",
+          "Bank Transfer",
+          "Paid",
+          "Unpaid",
+          "Overdue",
+          "Payable",
+          "Stock",
+          "Stock2",
+          "Stock3",
+          "Stock4",
+          "Stock5",
+          null,
+          "Company",
+          "Received",
+          "TAX",
+          "Total",
+          "FIRST WEEK DIFF",
+          "FIRST WEEK REASON",
+          "Column1"
+        ]
+      ],
+      "formulaExamples": [
+        {
+          "cell": "E3",
+          "formula": "SUMIFS(Table2[Amount],Table2[Company Name],Table4[[#This Row],[Company]])"
+        },
+        {
+          "cell": "F3",
+          "formula": "Table4[[#This Row],[Total]]-Table4[[#This Row],[opening]]-Table4[[#This Row],[Return]]"
+        },
+        {
+          "cell": "G3",
+          "formula": "VLOOKUP(Table4[[#This Row],[Company]],'[1]summary report'!$A:$C,2,0)"
+        },
+        {
+          "cell": "H3",
+          "formula": "SUMIFS(Table2[Amount],Table2[Company Name],Table4[[#This Row],[Company]],Table2[Status],Table4[[#Headers],[Paid]])"
+        },
+        {
+          "cell": "I3",
+          "formula": "SUMIFS(Table2[Amount],Table2[Company Name],Table4[[#This Row],[Company]],Table2[Status],Table4[[#Headers],[Unpaid]])"
+        },
+        {
+          "cell": "J3",
+          "formula": "SUMIFS(Table2[Amount],Table2[Company Name],Table4[[#This Row],[Company]],Table2[Status],Table4[[#Headers],[Overdue]])"
+        },
+        {
+          "cell": "K3",
+          "formula": "Table4[[#This Row],[Unpaid]]+Table4[[#This Row],[Overdue]]"
+        },
+        {
+          "cell": "L3",
+          "formula": "3155229+55933150+4881691+10601120"
+        },
+        {
+          "cell": "M3",
+          "formula": "2915029+60532797+7549331+7861906"
+        },
+        {
+          "cell": "N3",
+          "formula": "2419292+59778602+6439717+7128896"
+        },
+        {
+          "cell": "O3",
+          "formula": "1322600+55287897+4859833+5167894"
+        },
+        {
+          "cell": "P3",
+          "formula": "Table4[[#This Row],[Payable]]-Table4[[#This Row],[Stock4]]"
+        }
+      ],
+      "formulaCount": 262
+    }
+  ],
+  "keywordEvidence": [
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger report",
+      "hits": [
+        {
+          "cell": "G2",
+          "value": "Bank Transfer"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Auguest PO",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "G184",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G252",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G253",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G364",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G403",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G573",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/August Purchase Order And Invoice2026.xlsx",
+      "sheet": "Price List",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B529",
+          "value": "Cod Vita"
+        },
+        {
+          "cell": "B966",
+          "value": "GLUCODIP 100 (3X10S) TAB"
+        },
+        {
+          "cell": "B967",
+          "value": "GLUCODIP 25 (3X10S) TAB"
+        },
+        {
+          "cell": "B968",
+          "value": "GLUCODIP 50 (3X10S) TAB"
+        },
+        {
+          "cell": "B1572",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B1573",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger Report",
+      "hits": [
+        {
+          "cell": "G2",
+          "value": "Bank Transfer"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "July PO",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "G62",
+          "value": "Cod Vita"
+        },
+        {
+          "cell": "G217",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G362",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G479",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G480",
+          "value": "MUCODYL SYRUP"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/July Purchase Order And Invoice2026.xlsx",
+      "sheet": "Price List",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B529",
+          "value": "Cod Vita"
+        },
+        {
+          "cell": "B966",
+          "value": "GLUCODIP 100 (3X10S) TAB"
+        },
+        {
+          "cell": "B967",
+          "value": "GLUCODIP 25 (3X10S) TAB"
+        },
+        {
+          "cell": "B968",
+          "value": "GLUCODIP 50 (3X10S) TAB"
+        },
+        {
+          "cell": "B1572",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B1573",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Invoice",
+      "hits": [
+        {
+          "cell": "AA311",
+          "value": "COD"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Purchase Ledger Report",
+      "hits": [
+        {
+          "cell": "G2",
+          "value": "Bank Transfer"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "June PO",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "G113",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G253",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G521",
+          "value": "Cod Vita"
+        },
+        {
+          "cell": "G525",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G534",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G563",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G580",
+          "value": "MUCODYL SYRUP"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/June Purchase Order And Invoice2026.xlsx",
+      "sheet": "Price List",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B529",
+          "value": "Cod Vita"
+        },
+        {
+          "cell": "B965",
+          "value": "GLUCODIP 100 (3X10S) TAB"
+        },
+        {
+          "cell": "B966",
+          "value": "GLUCODIP 25 (3X10S) TAB"
+        },
+        {
+          "cell": "B967",
+          "value": "GLUCODIP 50 (3X10S) TAB"
+        },
+        {
+          "cell": "B1570",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B1571",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "June PO",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "G78",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G160",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G401",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G521",
+          "value": "Cod Vita"
+        },
+        {
+          "cell": "G533",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G561",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G578",
+          "value": "MUCODYL SYRUP"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "July PO",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "G62",
+          "value": "Cod Vita"
+        },
+        {
+          "cell": "G217",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G362",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G479",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G480",
+          "value": "MUCODYL SYRUP"
+        }
+      ]
+    },
+    {
+      "file": "data-files/01-purchase/Purchase Order 6.7.8.xlsx",
+      "sheet": "August PO",
+      "hits": [
+        {
+          "cell": "F1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "G184",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G252",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G253",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "G364",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G403",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "G573",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "iStock",
+      "hits": [
+        {
+          "cell": "M8",
+          "value": "Code"
+        },
+        {
+          "cell": "O746",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "Mega Sale By Details By Item",
+      "hits": [
+        {
+          "cell": "D1",
+          "value": "Item Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/August sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAILS",
+      "hits": [
+        {
+          "cell": "D7",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D28",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D60",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D135",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D144",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D212",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D213",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D268",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D314",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D345",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D362",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D385",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D398",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D406",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D410",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D430",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D466",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D468",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D540",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D547",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D548",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D550",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D551",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D552",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D563",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D567",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D570",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D576",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D582",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D588",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D604",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D613",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D636",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D685",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D693",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D696",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D710",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D749",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D751",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D756",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "iStock",
+      "hits": [
+        {
+          "cell": "M8",
+          "value": "Code"
+        },
+        {
+          "cell": "O874",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "MA EI SALE PRODUCT",
+      "hits": [
+        {
+          "cell": "D11",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D13",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D14",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D121",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D126",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D182",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D206",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D207",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D227",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D237",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D290",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D396",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D397",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D400",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D416",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D431",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D532",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D533",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D545",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D561",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D571",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D580",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D603",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D647",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D679",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D695",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D705",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D721",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D734",
+          "value": "MUCODYL SYRUP"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/july sales by items detail.xlsx",
+      "sheet": "Mega Sale By Detail By Items",
+      "hits": [
+        {
+          "cell": "D1",
+          "value": "Item Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "iStock",
+      "hits": [
+        {
+          "cell": "M8",
+          "value": "Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "MA EI SALE BY DETAIL",
+      "hits": [
+        {
+          "cell": "D34",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D72",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D76",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D85",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D91",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D98",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D145",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D200",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D236",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D297",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D337",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D341",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D350",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D377",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D447",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D448",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D464",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D491",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D492",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D495",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D540",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D614",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D622",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D623",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D658",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D665",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D675",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D689",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D738",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D757",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D795",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D797",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D802",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D818",
+          "value": "MUCODYL SYRUP"
+        }
+      ]
+    },
+    {
+      "file": "data-files/02-sales/june sales by items detail.xlsx",
+      "sheet": "Mega Sale By Items By Detail",
+      "hits": [
+        {
+          "cell": "D1",
+          "value": "Item Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/03-receivable/jun july aug receivable.xlsx",
+      "sheet": "July",
+      "hits": [
+        {
+          "cell": "S26",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S252",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S253",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S264",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S265",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S266",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S350",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S363",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S398",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S413",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S424",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S460",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S466",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S522",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S523",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S525",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S526",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S527",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S629",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S653",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S654",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S655",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S656",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S657",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S660",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S670",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S698",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S790",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S914",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S949",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S961",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S963",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S964",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1092",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1113",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1884",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1885",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1889",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1896",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1952",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1953",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1956",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2195",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2198",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2203",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2204",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2205",
+          "value": "Consignment"
+        }
+      ]
+    },
+    {
+      "file": "data-files/03-receivable/jun july aug receivable.xlsx",
+      "sheet": "June",
+      "hits": [
+        {
+          "cell": "S23",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S314",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S344",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1080",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1094",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1181",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1285",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1299",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1544",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1548",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1595",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1631",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1754",
+          "value": "Consignment"
+        }
+      ]
+    },
+    {
+      "file": "data-files/03-receivable/jun july aug receivable.xlsx",
+      "sheet": "August",
+      "hits": [
+        {
+          "cell": "S17",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S158",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S159",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S161",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S362",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S381",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S431",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S517",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S528",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S619",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S631",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S645",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S687",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S691",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S694",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S695",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S696",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S697",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S698",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S826",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S875",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S877",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S878",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S920",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S922",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S923",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S926",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S927",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S928",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S930",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S934",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S988",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S989",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1151",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1170",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1890",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1891",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1900",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1901",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1913",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S1928",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2110",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2118",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2119",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2427",
+          "value": "Consignment"
+        },
+        {
+          "cell": "S2439",
+          "value": "Consignment"
+        }
+      ]
+    },
+    {
+      "file": "data-files/04-stock/AUGUST 2026 STOCK.xlsx",
+      "sheet": "Sheet1",
+      "hits": [
+        {
+          "cell": "A7",
+          "value": "Code"
+        },
+        {
+          "cell": "C43",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/04-stock/JULY 2026 STOCK.xlsx",
+      "sheet": "Sheet1",
+      "hits": [
+        {
+          "cell": "A7",
+          "value": "Code"
+        },
+        {
+          "cell": "C41",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/04-stock/JUNE 2026 STOCK.xlsx",
+      "sheet": "Sheet1",
+      "hits": [
+        {
+          "cell": "A7",
+          "value": "Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/04-stock/June,July ,August 2026 Stock.xlsx",
+      "sheet": "June",
+      "hits": [
+        {
+          "cell": "A1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B237",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B238",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/04-stock/June,July ,August 2026 Stock.xlsx",
+      "sheet": "July",
+      "hits": [
+        {
+          "cell": "A1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B244",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B245",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "B601",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/04-stock/June,July ,August 2026 Stock.xlsx",
+      "sheet": "August",
+      "hits": [
+        {
+          "cell": "A1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B265",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B266",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "B632",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/05-lots-returns/EXP .xlsx",
+      "sheet": "StoreIn List",
+      "hits": [
+        {
+          "cell": "A7",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "A8",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "A9",
+          "value": "MUCODYL SYRUP"
+        }
+      ]
+    },
+    {
+      "file": "data-files/05-lots-returns/Exp Date (Mega).xlsx",
+      "sheet": "Sheet1",
+      "hits": [
+        {
+          "cell": "A1",
+          "value": "Product Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/05-lots-returns/RETURN QTY BY DETAIL(JUN-AUG).xlsx",
+      "sheet": "Sheet1",
+      "hits": [
+        {
+          "cell": "B9",
+          "value": " Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/05-lots-returns/STOCK BY PRICE.xlsx",
+      "sheet": "Sheet1",
+      "hits": [
+        {
+          "cell": "A8",
+          "value": "Code"
+        },
+        {
+          "cell": "A20",
+          "value": "Code"
+        },
+        {
+          "cell": "A75",
+          "value": "Code"
+        },
+        {
+          "cell": "A94",
+          "value": "Code"
+        },
+        {
+          "cell": "A111",
+          "value": "Code"
+        },
+        {
+          "cell": "A243",
+          "value": "Code"
+        },
+        {
+          "cell": "A258",
+          "value": "Code"
+        },
+        {
+          "cell": "A266",
+          "value": "Code"
+        },
+        {
+          "cell": "A306",
+          "value": "Code"
+        },
+        {
+          "cell": "E331",
+          "value": "Codvita"
+        },
+        {
+          "cell": "A348",
+          "value": "Code"
+        },
+        {
+          "cell": "A413",
+          "value": "Code"
+        },
+        {
+          "cell": "A420",
+          "value": "Code"
+        },
+        {
+          "cell": "A439",
+          "value": "Code"
+        },
+        {
+          "cell": "A446",
+          "value": "Code"
+        },
+        {
+          "cell": "A461",
+          "value": "Code"
+        },
+        {
+          "cell": "A486",
+          "value": "Code"
+        },
+        {
+          "cell": "A526",
+          "value": "Code"
+        },
+        {
+          "cell": "A541",
+          "value": "Code"
+        },
+        {
+          "cell": "A549",
+          "value": "Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/05-lots-returns/Stock Status (Exp Date).xlsx",
+      "sheet": "Sheet1",
+      "hits": [
+        {
+          "cell": "A6",
+          "value": "Code"
+        },
+        {
+          "cell": "D33",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/June,July,August 2026 Stock.xlsx",
+      "sheet": "June",
+      "hits": [
+        {
+          "cell": "A1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B292",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B293",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/June,July,August 2026 Stock.xlsx",
+      "sheet": "July",
+      "hits": [
+        {
+          "cell": "A1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B244",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B245",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/June,July,August 2026 Stock.xlsx",
+      "sheet": "August",
+      "hits": [
+        {
+          "cell": "A1",
+          "value": "Item Code"
+        },
+        {
+          "cell": "B265",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "B266",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    },
+    {
+      "file": "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx",
+      "sheet": "I Stock",
+      "hits": [
+        {
+          "cell": "E1",
+          "value": "Code"
+        },
+        {
+          "cell": "F508",
+          "value": "Codvita"
+        },
+        {
+          "cell": "F603",
+          "value": "Codvita"
+        },
+        {
+          "cell": "F1020",
+          "value": "Codvita"
+        },
+        {
+          "cell": "F1412",
+          "value": "Codvita"
+        },
+        {
+          "cell": "F1980",
+          "value": "Codvita"
+        },
+        {
+          "cell": "F7358",
+          "value": "Codvita"
+        },
+        {
+          "cell": "F8745",
+          "value": "Codvita"
+        },
+        {
+          "cell": "F11965",
+          "value": "Codvita"
+        }
+      ]
+    },
+    {
+      "file": "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx",
+      "sheet": "Mega",
+      "hits": [
+        {
+          "cell": "D1",
+          "value": "Item Code"
+        }
+      ]
+    },
+    {
+      "file": "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx",
+      "sheet": "Zifam",
+      "hits": [
+        {
+          "cell": "D145",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D160",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D167",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D390",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D399",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D413",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D468",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D489",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D496",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D518",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D588",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D886",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D891",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D897",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D912",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D916",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D917",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D930",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D936",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D940",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D941",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D967",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D974",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D999",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1024",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1109",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1112",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1113",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1115",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1205",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1240",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1270",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1362",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1402",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1448",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1454",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1504",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1509",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1514",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1515",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1522",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1546",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1562",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1579",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1584",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1602",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1613",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1632",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1650",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1663",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1687",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1693",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1722",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1739",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1759",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1776",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1799",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1817",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1818",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1832",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1833",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D1842",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1880",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1919",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1924",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D1992",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2182",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2264",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2298",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2322",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2331",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2380",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2382",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2394",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2404",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2421",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2422",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2426",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2437",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2455",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2497",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2499",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2502",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2505",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2539",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2557",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2633",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2641",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D2650",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2693",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2708",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2888",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2938",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D2985",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3098",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3185",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D3291",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3299",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D3316",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D3360",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3375",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3433",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3543",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D3550",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3609",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3623",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3682",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D3720",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3724",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3733",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3739",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3746",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3793",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D3848",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3884",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3945",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3985",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D3989",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D3998",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4025",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4095",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4096",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4112",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4139",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4140",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4143",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4188",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4262",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4270",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4271",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4306",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4313",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4323",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4337",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4386",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4405",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4443",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4445",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4450",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4466",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4485",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4487",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4488",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4595",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4600",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4656",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4680",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4681",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4701",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4711",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4764",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4870",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4871",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4874",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D4890",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D4905",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5006",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5007",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5019",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5035",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5045",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5054",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5077",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5121",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5153",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5169",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5179",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5195",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5208",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5273",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5294",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5326",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5400",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5409",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5477",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5478",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5533",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5579",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5610",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5627",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5650",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5663",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5671",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5675",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5695",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5731",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5733",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5805",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5812",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5813",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5815",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5816",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5817",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5828",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5832",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5835",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5841",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5847",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5853",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5869",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5878",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5901",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5950",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5958",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D5961",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D5975",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6014",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6016",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6021",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6136",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6391",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6397",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6400",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6426",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6444",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6469",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6580",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6628",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6688",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6692",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6695",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6696",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6698",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6699",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6700",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6701",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6702",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6703",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6704",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6705",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6706",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6707",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6708",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6709",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6710",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6713",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6726",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6729",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6731",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6868",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6869",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6870",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6871",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6872",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6873",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6874",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6875",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6876",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6877",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6878",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6879",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6880",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D6909",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6910",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D6976",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7307",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7308",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7309",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7310",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7311",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7312",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7313",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7314",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7315",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7316",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7317",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7318",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7319",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7320",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7321",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7322",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7323",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7324",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7325",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7564",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7567",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7630",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7646",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7677",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7702",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7707",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7715",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7721",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7773",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7774",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7799",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7914",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7929",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7938",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D7939",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7946",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D7959",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8124",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8125",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8126",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8127",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8128",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8129",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8130",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8131",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8132",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8133",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8134",
+          "value": "MUCODYL SYRUP"
+        },
+        {
+          "cell": "D8135",
+          "value": "MUCODYL TABLET"
+        },
+        {
+          "cell": "D8136",
+          "value": "MUCODYL TABLET"
+        }
+      ]
+    }
+  ]
+}

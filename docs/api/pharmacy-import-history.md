@@ -16,6 +16,8 @@ Ordinary additive imports do not remove missing rows. Explicit complete AR snaps
 
 Times are presented in Asia/Bangkok. Source filenames and row contents render as text. Amount and quantity comparisons preserve zero, negative values, decimals and nulls.
 
+Each recorded change displays Previous source and Resulting source from its saved before/after snapshots. Missing provenance is explicitly marked rather than reconstructed from the latest file. Ordinary overwrite and confirmed replacement/reconciliation have separate omission behavior: the UI explains that confirmed AR/sales replacement or purchase reconciliation can archive omitted records. Source-only renames remain excluded from business change counts.
+
 ## Verification
 
 Unit/API tests cover authentication, ownership, validation, pagination and value formatting. The opt-in `CHECK_IMPORT_AUDIT=1` database test imports synthetic stock workbooks and verifies new rows, skipped duplicates, changed quantities/amounts, identical overwrites, real restoration, absence of automatic removal, rollback and savepoint recovery. Every fixture is inside an outer transaction that deliberately rolls back; client business records are not modified.

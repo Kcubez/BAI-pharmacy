@@ -88,7 +88,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
   const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
   if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
   const company = parsedCompany.data;
-  const cacheKey = `overview-v12:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `overview-v13:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await timing.measure("data", () => cached("pharmacy", session.user.id, cacheKey, 60, async () => timing.measure("db", async () => {
     const resolved = parsePeriodParams(req.nextUrl.searchParams);
     const { start, end } = resolvePeriodRange(resolved);

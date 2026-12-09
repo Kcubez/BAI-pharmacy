@@ -7,7 +7,7 @@ export const pharmacyKeys = {
   all: ["pharmacy"] as const,
   overview: (period: string, company = "") => [...pharmacyKeys.all, "overview-company-v4", period, company] as const,
   sales: (period: string, company = "") => [...pharmacyKeys.all, "sales-company-v2", period, company] as const,
-  ar: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "ar-verified-v1", period, page, limit] as const,
+  ar: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "ar-verified-v2", period, page, limit] as const,
   inventory: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "inventory-planning-v1", period, page, limit] as const,
   payables: (period: string, page = 1, limit = 10) => [...pharmacyKeys.all, "payables", period, page, limit] as const,
   team: (period: string) => [...pharmacyKeys.all, "team", period] as const,
@@ -88,6 +88,10 @@ export interface PharmacySales {
 }
 
 export interface PharmacyArRow {
+  returnDate?: string | null;
+  saleType?: string | null;
+  sourceFileName?: string | null;
+  sourceSheet?: string | null;
   id: string;
   companyName: string | null;
   customerName: string | null;
@@ -195,6 +199,7 @@ export interface PharmacyTeam {
 }
 
 export interface PharmacyPayableRow {
+  paidDate?: string | null;
   id: string;
   supplierName: string | null;
   invoiceNumber: string;
@@ -451,9 +456,14 @@ export function useExportPharmacyAr() {
 export function usePharmacyOrderReferences(itemCode:string,company:string) {
  return useQuery({
   queryKey:[...pharmacyKeys.all,"order-references",company,itemCode],
-  queryFn:({signal})=>getJson<{rows:Array<{poNumber:string;poDate:string|null;ordered:number|null;delivered:number|null;sourceFile:string|null;sourceSheet:string|null}>;hasMore:boolean;note:string}>(`/api/pharmacy/order-planning?itemCode=${encodeURIComponent(itemCode)}&company=${encodeURIComponent(company)}`,signal),
+  queryFn:({signal})=>getJson<{rows:Array<{poNumber:string;poDate:string|null;ordered:number|null;delivered:number|null;sourceStatus?:string|null;deliverDate?:string|null;arrivalDate?:string|null;sourceFile:string|null;sourceSheet:string|null}>;hasMore:boolean;note:string}>(`/api/pharmacy/order-planning?itemCode=${encodeURIComponent(itemCode)}&company=${encodeURIComponent(company)}`,signal),
   enabled:!!itemCode,staleTime:30000,
  });
+}
+
+export function usePharmacySettlements(period:string,company:string,page:number,limit:number,enabled:boolean) {
+ return useQuery({queryKey:[...pharmacyKeys.all,"supplier-settlements",period,company,page,limit],enabled,
+  queryFn:({signal})=>getJson<{rows:PharmacyPayableRow[];page:number;limit:number;total:number}>(`/api/pharmacy/payables?${periodQuery(period)}&company=${encodeURIComponent(company)}&view=settled&page=${page}&limit=${limit}`,signal)});
 }
 
 export interface PharmacyImportBatch {

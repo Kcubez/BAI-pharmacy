@@ -23,7 +23,7 @@ export function PharmacyImportHistory() {
   const [limit,setLimit]=useState(10);
   const history=usePharmacyImportHistory(page,useDebounce(search),limit);
   return <div className="space-y-4">
-    <p className="text-sm leading-6 text-muted-foreground">Change tracking starts with uploads made after this feature was enabled. Earlier uploads have no saved before/after history. Rows missing from a replacement file are kept; they are not treated as deleted.</p>
+    <p className="text-sm leading-6 text-muted-foreground">Change tracking starts with uploads made after this feature was enabled. Earlier uploads have no saved before/after history. Ordinary overwrite keeps omitted rows. Explicit AR/sales replacement or purchase reconciliation may archive omitted rows within its confirmed scope; these appear as Removed.</p>
     {batch ? <ImportChanges key={batch} batchId={batch} onBack={()=>setBatch("")} /> : <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle>Upload history</CardTitle><div className="flex gap-2"><Input aria-label="Search upload filename" placeholder="Search filename…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} className="max-w-64"/><Button variant="outline" aria-label="Refresh import history" onClick={()=>history.refetch()}><RotateCcw className="size-4"/></Button></div></div>
@@ -66,8 +66,12 @@ function ImportChanges({batchId,onBack}:{batchId:string;onBack:()=>void}) {
       {d.batch.errorMessage && <p role="alert" className="text-sm text-destructive">{d.batch.errorMessage}</p>}
       <div aria-label="Change type" className="flex flex-wrap gap-2">{(["all","created","updated","restored","removed"] as const).map(value=><Button key={value} size="sm" variant={kind===value ? "default":"outline"} aria-pressed={kind===value} onClick={()=>{setKind(value);setPage(1);}}>{value==="all"?"All changes":value==="created"?"New":value==="updated"?"Changed":value==="restored"?"Restored":"Removed"}</Button>)}</div>
       <p className="text-xs text-muted-foreground">Only committed value changes are shown. Rewriting the same values does not count as a change. Blank values are shown as —.</p>
+      <p className="text-xs text-muted-foreground">Renaming a source file or sheet alone does not count as a value change. Removed means archived from the active report, not necessarily deleted from the source Excel.</p>
       {d.changes.map(change=><section key={change.id} className="rounded-lg border border-border p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2"><h3 className="font-semibold">{IMPORT_ENTITIES[change.entity] ?? change.entity}: {change.recordLabel}</h3><Badge variant="outline">{change.kind}</Badge><span className="text-xs text-muted-foreground">Sheet: {change.sourceSheet ?? "Not recorded"}</span></div>
+        <dl className="mb-3 grid min-w-0 gap-3 text-xs sm:grid-cols-2">
+          {(["before","after"] as const).map(side=><div key={side} className="min-w-0"><dt className="font-medium">{side==="before"?"Previous source":"Resulting source"}</dt><dd className="mt-1 break-words text-muted-foreground">{change[side] ? `${change[side]?.source_file_name ?? "File not recorded"} · ${change[side]?.source_sheet ?? "Sheet not recorded"}` : side==="before"?"No previous record":"No resulting record"}</dd></div>)}
+        </dl>
         <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Field</TableHead><TableHead>Before</TableHead><TableHead>After</TableHead></TableRow></TableHeader><TableBody>
           {change.changedFields.map(field=><TableRow key={field}><TableCell className="whitespace-nowrap font-medium">{importFieldLabel(field)}</TableCell><TableCell className="min-w-32 max-w-80 break-words tabular-nums">{importValue(change.before?.[field])}</TableCell><TableCell className="min-w-32 max-w-80 break-words tabular-nums">{importValue(change.after?.[field])}</TableCell></TableRow>)}
         </TableBody></Table></div>

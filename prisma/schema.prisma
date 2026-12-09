@@ -821,6 +821,9 @@ model PurchaseOrder {
   assignedStaff   String?   @map("assigned_staff")
   poNumber        String    @map("po_number")
   poDate          DateTime? @map("po_date")
+  sourceStatus    String?   @map("source_status")
+  deliverDate     DateTime? @map("deliver_date")
+  arrivalDate     DateTime? @map("arrival_date")
   productId       String?   @map("product_id")
   product         PharmaProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
   itemCode        String?   @map("item_code")
@@ -863,6 +866,7 @@ model PurchaseInvoice {
   invoiceNumber   String    @map("invoice_number")
   creditTermDays  Int?      @map("credit_term_days")
   invoiceDate     DateTime? @map("invoice_date")
+  paidDate        DateTime? @map("paid_date")
   arrivalDate     DateTime? @map("arrival_date")
   dueDate         DateTime? @map("due_date")
   amount          Float?
@@ -1068,6 +1072,8 @@ model Receivable {
   creditTerms    Int?      @map("credit_terms")
   amount         Float?
   returnAmount   Float?    @map("return_amount")
+  returnDate     DateTime? @map("return_date")
+  saleType       String?   @map("sale_type")
   netAmount      Float?    @map("net_amount")
   paidDate       DateTime? @map("paid_date")
   paymentStatus  String?   @map("payment_status")

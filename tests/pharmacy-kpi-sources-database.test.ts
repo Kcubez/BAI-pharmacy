@@ -27,7 +27,7 @@ it.skipIf(process.env.CHECK_KPI_SOURCES!=="1")("reconciles every source metric w
   expiry_lot:[],
  };
  async function run(query:{text?:string;sql:string;values:readonly unknown[]}){
-  const values=[...query.values];const ctes=Object.entries(fixtures).map(([name,rows])=>{values.push(JSON.stringify(rows));return `${name} AS (SELECT * FROM jsonb_populate_recordset(NULL::public.${name},$${values.length}::jsonb))`;});
+  const values=query.values.map(v=>v instanceof Date?v.toISOString():v);const ctes=Object.entries(fixtures).map(([name,rows])=>{values.push(JSON.stringify(rows));return `${name} AS (SELECT * FROM jsonb_populate_recordset(NULL::public.${name},$${values.length}::jsonb))`;});
   const sql=query.text??query.sql;return (await pool.query(`WITH ${ctes.join(",")}, source_result AS (${sql}) SELECT * FROM source_result`,values)).rows;
  }
  try{

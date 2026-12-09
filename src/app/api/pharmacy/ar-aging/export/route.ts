@@ -17,7 +17,7 @@ export async function GET(req:NextRequest){
  const status=partial?"Partial — verified invoices only; full AR total unavailable":"Complete";
  const rows=priority.map(r=>({"Report status":status,"As of Date":input.asOf,"Company":companyLabel(r.companyName??"unknown"),"Source Company":r.companyName??"",
   "Customer":r.customerName??"","Invoice":r.invoiceNo,"Invoice Date":r.invoiceDate??"","Region":r.region??"","Credit Term (days)":r.creditTerms??"",
-  "Due Date":r.dueDate??"","Verified outstanding (MMK)":r.amount,"Overdue Days":r.overdueDays??"","Aging":r.bucket,"Payment Status":r.paymentStatus??""}));
+  "Due Date":r.dueDate??"","Verified outstanding (MMK)":r.amount,"Overdue Days":r.overdueDays??"","Aging":r.bucket,"Payment Status":r.paymentStatus??"","Source file":r.sourceFileName??"","Source sheet":r.sourceSheet??"","Return Date":r.returnDate??"","Supplied sale type":r.saleType??""}));
  const reviewRows=review.map(r=>({"Report status":status,"As of Date":input.asOf,"Company":companyLabel(r.companyName??"unknown"),"Customer":r.customerName??"","Invoice":r.invoiceNo,
   "Invoice Date":r.invoiceDate??"","Paid Date":r.paidDate??"","Imported original (not historical balance)":r.amount??"","Imported return (not historical balance)":r.returnAmount??"","Imported net (not historical balance)":r.netAmount??"",
   "Excluded from verified subtotal":"Yes","Reason":r.reasons.map(arReviewReason).join("; "),"Source file":r.sourceFileName??"","Source sheet":r.sourceSheet??""}));
@@ -37,7 +37,7 @@ export async function GET(req:NextRequest){
  const workbook=XLSX.utils.book_new();
  const append=(name:string,values:object[],header?:string[])=>{const sheet=XLSX.utils.json_to_sheet(values,{header});if(sheet["!ref"])sheet["!autofilter"]={ref:sheet["!ref"]};sheet["!cols"]=(header??Object.keys(values[0]??{})).map(()=>({wch:26}));XLSX.utils.book_append_sheet(workbook,sheet,name);};
  append("Report Summary",summary);
- append("Collection Priority",rows,["Report status","As of Date","Company","Source Company","Customer","Invoice","Invoice Date","Region","Credit Term (days)","Due Date","Verified outstanding (MMK)","Overdue Days","Aging","Payment Status"]);
+ append("Collection Priority",rows,["Report status","As of Date","Company","Source Company","Customer","Invoice","Invoice Date","Region","Credit Term (days)","Due Date","Verified outstanding (MMK)","Overdue Days","Aging","Payment Status","Source file","Source sheet","Return Date","Supplied sale type"]);
  append("Needs review",reviewRows,["Report status","As of Date","Company","Customer","Invoice","Invoice Date","Paid Date","Imported original (not historical balance)","Imported return (not historical balance)","Imported net (not historical balance)","Excluded from verified subtotal","Reason","Source file","Source sheet"]);
  const bytes=XLSX.write(workbook,{type:"buffer",bookType:"xlsx"});
  return new NextResponse(bytes,{headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":`attachment; filename="ar-collection-priority-${input.asOf}.xlsx"`,"Cache-Control":"private, no-store"}});

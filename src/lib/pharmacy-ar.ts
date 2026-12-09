@@ -30,6 +30,8 @@ export interface ArPriorityRow {
   id:string;companyName:string|null;customerName:string|null;region:string|null;invoiceNo:string;
   invoiceDate:string|null;dueDate:string|null;creditTerms:number|null;amount:number;overdueDays:number|null;
   paymentStatus:string|null;priority:number;bucket:string;
+  sourceFileName?:string|null;sourceSheet?:string|null;
+  returnDate?:string|null;saleType?:string|null;
 }
 export interface ArReviewRow {
  id:string;companyName:string|null;customerName:string|null;invoiceNo:string;
@@ -41,19 +43,27 @@ function uncertaintyReasons(historical:boolean) {
    CASE WHEN invoice_date IS NULL THEN 'missing_invoice_date' END,
    CASE WHEN payment_status='partial' THEN 'partial_payment_history' END,
    CASE WHEN ${historical} AND payment_status='paid' AND paid_date IS NULL THEN 'missing_paid_date' END,
-   CASE WHEN ${historical} AND COALESCE(return_amount,0)<>0 THEN 'missing_return_date' END,
+   CASE WHEN ${historical} AND COALESCE(return_amount,0)<>0 AND return_date IS NULL THEN 'missing_return_date' END,
+   CASE WHEN ${historical} AND COALESCE(return_amount,0)<>0 AND (return_date::date<invoice_date::date OR return_date::date>paid_date::date) THEN 'invalid_return_timing' END,
    CASE WHEN COALESCE(net_amount,amount) IS NULL THEN 'missing_amount' END
  ]::text[],NULL)`;
+}
+/** Net already includes the return. Add it back only before the dated adjustment. */
+export function arOutstandingSql(asOf:string,historical:boolean) {
+ return Prisma.sql`(CASE WHEN net_amount IS NOT NULL THEN net_amount
+   + CASE WHEN ${historical} AND return_date::date>${asOf}::date THEN COALESCE(return_amount,0) ELSE 0 END
+   ELSE COALESCE(amount,0) - CASE WHEN return_date::date<=${asOf}::date THEN COALESCE(return_amount,0) ELSE 0 END END)::double precision`;
 }
 export function arEligibilitySql(userId:string,input:Pick<ArParams,"company"|"asOf"|"historical"|"from"|"to"|"period">) {
  const {company,asOf,historical,from,to,period}=input;
  const invoicePeriod=period==="overall"?Prisma.empty:Prisma.sql`AND (invoice_date IS NULL OR (invoice_date::date>=${from}::date AND invoice_date::date<${to}::date))`;
  return Prisma.sql`WITH eligible AS (
    SELECT *,COALESCE(due_date::date,invoice_date::date+credit_terms) AS effective_due,
+     ${arOutstandingSql(asOf,historical)} AS effective_outstanding,
      (cardinality(${uncertaintyReasons(historical)})>0) AS unavailable
    FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL
      AND (invoice_date::date<=${asOf}::date OR invoice_date IS NULL)
-     AND (payment_status IN ('pending','overdue','partial') OR (payment_status='paid' AND (paid_date::date>${asOf}::date OR (${historical} AND paid_date IS NULL))))
+     AND (payment_status IN ('pending','overdue','partial') OR (payment_status='return' AND ${historical} AND (return_date IS NULL OR return_date::date>${asOf}::date)) OR (payment_status='paid' AND (paid_date::date>${asOf}::date OR (${historical} AND paid_date IS NULL))))
      AND (paid_date IS NULL OR paid_date::date>${asOf}::date OR payment_status='partial')
      ${invoicePeriod} ${companyWhere(Prisma.sql`company_name`,company)}
  )`;
@@ -62,9 +72,9 @@ export function arEligibilitySql(userId:string,input:Pick<ArParams,"company"|"as
 export function arQueries(userId:string,input:ArParams,exportAll=false) {
  const {asOf,search,page,limit,sort}=input;
  const ctes=Prisma.sql`${arEligibilitySql(userId,input)}, aged AS (
-   SELECT *,COALESCE(net_amount,amount,0)::double precision AS outstanding,
+   SELECT *,effective_outstanding AS outstanding,
      CASE WHEN effective_due IS NOT NULL THEN GREATEST(0,${asOf}::date-effective_due) END AS days_overdue
-   FROM eligible
+   FROM eligible WHERE unavailable OR effective_outstanding<>0
  ), balances AS (
    SELECT *,CASE WHEN unavailable THEN 'unavailable' WHEN effective_due IS NULL THEN 'unknown'
      WHEN days_overdue=0 THEN 'current' WHEN days_overdue<=30 THEN '1-30'
@@ -81,6 +91,8 @@ export function arQueries(userId:string,input:ArParams,exportAll=false) {
   summary:Prisma.sql`${ctes} SELECT bucket,count(*)::bigint AS count,COALESCE(sum(outstanding),0)::double precision AS amount FROM balances GROUP BY bucket`,
   priority:Prisma.sql`${ctes} SELECT id,company_name AS "companyName",customer_name AS "customerName",region,invoice_no AS "invoiceNo",
     to_char(invoice_date,'YYYY-MM-DD') AS "invoiceDate",to_char(effective_due,'YYYY-MM-DD') AS "dueDate",credit_terms AS "creditTerms",
+    source_file_name AS "sourceFileName",source_sheet AS "sourceSheet",
+    to_char(return_date,'YYYY-MM-DD') AS "returnDate",sale_type AS "saleType",
     outstanding AS amount,days_overdue AS "overdueDays",payment_status AS "paymentStatus",bucket,
     (COALESCE(days_overdue,0)*ln(GREATEST(outstanding,0)+10))::double precision AS priority
     FROM balances WHERE ${filtered} ORDER BY ${order} LIMIT ${exportAll?50001:limit} OFFSET ${exportAll?0:(page-1)*limit}`,

@@ -8,6 +8,6 @@ export async function GET(req:NextRequest) {
  if(!session)return NextResponse.json({message:"Unauthorized"},{status:401});
  let input;
  try{input=parseArParams(req.nextUrl.searchParams);}catch(error){return NextResponse.json({message:(error as Error).message},{status:400});}
- const {data,hit}=await cached("pharmacy",session.user.id,`ar-asof-v2:${JSON.stringify(input)}`,60,()=>readArReport(session.user.id,input));
+ const {data,hit}=await cached("pharmacy",session.user.id,`ar-asof-v4:${JSON.stringify(input)}`,60,()=>readArReport(session.user.id,input));
  return NextResponse.json(data,{headers:{"X-Cache":hit?"HIT":"MISS"}});
 }

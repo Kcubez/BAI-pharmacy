@@ -3,10 +3,11 @@
 import { PharmacyArReview } from "@/components/pharmacy-ar-review";
 
 import { inventoryAdvice, expiryAdvice } from "@/lib/pharmacy-inventory-advice";
-import { KpiSourceAction, PharmacyKpiSources } from "@/components/pharmacy-kpi-sources";
+import { KpiSourceAction, PharmacyKpiSources, PharmacyWorkspaceSources } from "@/components/pharmacy-kpi-sources";
 import type { KpiSourceMetric } from "@/lib/pharmacy-kpi-source-types";
 import { PharmacyImportHistory } from "@/components/pharmacy-import-history";
 import { PharmacyOrderPlanner } from "@/components/pharmacy-order-planner";
+import { PharmacySupplierSettlements } from "@/components/pharmacy-supplier-settlements";
 import { usePharmacyAsOf } from "@/hooks/use-pharmacy-as-of";
 import { companyLabel } from "@/lib/pharmacy-company";
 
@@ -620,6 +621,7 @@ function SalesView() {
             <FinanceKpiCard label="Transactions" value={mmk(d.totals.lines)} unit="lines" detail={d.byCustomer.length > 0 ? `Top customer ${mmk(d.byCustomer[0].amount)}` : "No customers"} status="Tracked" icon={Users} accentClass="border-l-violet-500" />
             <FinanceKpiCard label="Channels" value={String(d.byChannel.length)} unit={d.byChannel.map((c) => c.key).join(" · ")} detail={d.byChannel.map((c) => `${c.key} ${mmk(c.amount)}`).join(" · ")} status="Active" icon={Truck} accentClass="border-l-amber-500" />
           </FadeIn>
+          <PharmacyWorkspaceSources key={`${companyFilter.company}:${periodKey}`} metric="sales" period={periodKey} company={companyFilter.company} expectedAmount={d.totals.amount} note="Source files for sales amount, quantities, transactions, channels and rankings in this company/date selection." />
           <section className="bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
             <div className="flex justify-between items-center mb-6 border-b-2 border-border pb-4">
               <h3 className="font-bold text-foreground text-sm tracking-wide uppercase flex items-center gap-2">
@@ -843,7 +845,10 @@ function ArView() {
                   {key:"invoiceDate",header:"Invoice Date",width:"120px",cell:r=><span>{r.invoiceDate?.slice(0,10) ?? "—"}</span>},
                   {key:"region",header:"Region",width:"150px",cell:r=><span className="truncate">{r.region ?? "—"}</span>},
                   {key:"term",header:"Credit Term",width:"100px",cell:r=><span>{r.creditTerms != null ? `${r.creditTerms} days` : "—"}</span>},
+                  {key:"saleType",header:"Supplied sale type",width:"160px",cell:r=><span>{r.saleType??"Not supplied"}</span>},
+                  {key:"returnDate",header:"Return date",width:"120px",cell:r=><span>{r.returnDate??"Not supplied"}</span>},
                   { key: "invoice", header: "Invoice", width: "130px", cell: (r) => <span className="font-mono text-xs">{r.invoiceNo}</span> },
+                  { key: "source", header: "Source Excel / Sheet", width: "240px", cell: (r) => <span className="block truncate text-xs text-muted-foreground" title={`${r.sourceFileName ?? "Source not recorded"} · ${r.sourceSheet ?? "Sheet not recorded"}`}>{r.sourceFileName ?? "Source not recorded"}<span className="block truncate">{r.sourceSheet ?? "Sheet not recorded"}</span></span> },
                   {
                     key: "amount", header: "Amount (MMK)", width: "150px", align: "right",
                     cell: (r) => <span className="font-extrabold text-sky-600 dark:text-sky-400">{mmk(r.amount)}</span>,
@@ -929,6 +934,7 @@ function InventoryView() {
         </div>
       </div>
       {d && <p className="text-xs leading-5 text-muted-foreground">Reporting date: {d.asOf ?? "selected period"}. Stock snapshot: {d.totals.stockPeriod ?? "unavailable"}. Suggestions use recorded sales {filter.period === "overall" ? "from the last 90 days" : "in the selected period"}; confirm current stock and incoming orders before acting.</p>}
+      {d && <PharmacyWorkspaceSources key={`${companyFilter.company}:${periodKey}`} metric="stock" period={periodKey} company={companyFilter.company} expectedAmount={d.totals.value} note="Month-end stock files only. Recommendations also use recorded sales and product min/max; expiry sources appear on individual lot rows." />}
       {planning && <PharmacyOrderPlanner key={`${planning.scope}:${planning.product.itemCode}`} product={planning.product} company={companyFilter.company} period={periodKey} stockPeriod={d?.totals.stockPeriod} onClose={()=>setPlanning(null)} />}
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="Inventory load မရပါ။" onRetry={() => q.refetch()} />}
@@ -1116,6 +1122,8 @@ function PayablesView() {
         </div>
       </div>
       {d?.asOf && <p className="text-xs text-muted-foreground">As of {d.asOf} · Current imported balances. Due today is not overdue. Due soon includes the next 7 days. Reporting dates: UTC.</p>}
+      {d && <PharmacyWorkspaceSources key={`${companyFilter.company}:${periodKey}`} metric="ap" period={periodKey} company={companyFilter.company} expectedAmount={dq ? undefined : d.totals.outstanding} note="Open invoice source files for the company/date selection, before supplier search. Due dates, credit terms and source sheets appear in the payment queue." />}
+      {d && <PharmacySupplierSettlements key={`settlements:${companyFilter.company}:${periodKey}`} period={periodKey} company={companyFilter.company}/>}
       {q.isPending && <Loading />}
       {q.isError && <ErrorBox message="Payables load မရပါ။" onRetry={() => q.refetch()} />}
       {d && (

@@ -1,0 +1,38 @@
+{
+  "checkedAt": "2026-12-09T04:08:27.664Z",
+  "audit": [
+    {
+      "entity": "purchase_invoice",
+      "records": 634,
+      "unrelated_changes": 0
+    },
+    {
+      "entity": "purchase_order",
+      "records": 1709,
+      "unrelated_changes": 0
+    },
+    {
+      "entity": "receivable",
+      "records": 52,
+      "unrelated_changes": 0
+    }
+  ],
+  "ar": {
+    "records": 2654,
+    "return_dates": 8,
+    "supplied_labels": 48,
+    "consignment": 46,
+    "unresolved_8952": 1
+  },
+  "ap": {
+    "paid_dates": 634,
+    "open_invoices": 244,
+    "open_amount": 1153002378.24
+  },
+  "po": {
+    "records": 1719,
+    "statuses": 1709,
+    "delivery_dates": 1613,
+    "arrival_dates": 1574
+  }
+}

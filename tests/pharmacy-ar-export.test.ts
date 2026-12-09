@@ -12,6 +12,7 @@ it("exports all matching rows with numeric amounts, as-of date and company",asyn
  const response=await GET(request());expect(response.status).toBe(200);expect(mocks.read).toHaveBeenCalledWith("owner",expect.objectContaining({company:"zifam",asOf:"2026-08-31",search:"test",sort:"overdue"}),true);
  const book=XLSX.read(Buffer.from(await response.arrayBuffer()),{type:"buffer"});const rows=XLSX.utils.sheet_to_json(book.Sheets["Collection Priority"]);
  expect(rows[0]).toMatchObject({Company:"Zifam",Customer:"=1+1","Verified outstanding (MMK)":1500,"As of Date":"2026-08-31","Overdue Days":16});
+ expect(XLSX.utils.sheet_to_json(book.Sheets["Collection Priority"],{header:1})[0]).toEqual(expect.arrayContaining(["Source file","Source sheet"]));
  expect(book.Sheets["Collection Priority"].E2.t).toBe("s");expect(book.Sheets["Collection Priority"].E2.f).toBeUndefined();
 });
 it("exports a labelled verified subtotal and unresolved invoices separately",async()=>{

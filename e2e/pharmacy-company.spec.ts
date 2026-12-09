@@ -26,6 +26,42 @@ test.beforeEach(async ({ page, context, baseURL }) => {
     return r.fulfill({ json: { totals: { amount, qty: 17, lines: 3 }, byCompany: [{ key: selected ? "Zifam" : "Other", amount, qty: 17 }], byProduct: [{ key: "P1", name: selected ? "Zifam product" : "All products", amount, qty: 17, foc: 0, ret: 0 }], byCustomer: [{ key: selected ? "Zifam customer" : "All customers", amount }], byChannel: [{ key: "MAEI", amount }], trend: [{ month: "2026-08", amount }] } });
   });
 });
+test("supplier settlement dates are separate from open balances and fit mobile",async({page})=>{
+ await page.route("**/api/pharmacy/payables?**",r=>{
+  const p=new URL(r.request().url()).searchParams;
+  return r.fulfill({json:p.get("view")==="settled"?{rows:[{id:"paid",supplierName:"Zifam",invoiceNumber:"PAID-1",invoiceDate:"2026-08-01",paidDate:"2026-08-20",amount:100,sourceFileName:"purchase.xlsx",sourceSheet:"Invoice"}],page:1,limit:10,total:1}:{asOf:"2026-12-09",totals:{outstanding:70,overdue:70,discountAtRisk:0,openCount:1},bySupplier:[],priority:[],totalPriority:0,page:1,limit:10}});
+ });
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/pharmacy/payables?period=month&year=2026&month=8&company=zifam");
+ const request=page.waitForRequest(r=>r.url().includes("/api/pharmacy/payables?")&&new URL(r.url()).searchParams.get("view")==="settled");
+ await page.getByRole("button",{name:"View supplier settlement dates",exact:true}).click();
+ expect(new URL((await request).url()).searchParams.get("company")).toBe("zifam");
+ await expect(page.getByRole("cell",{name:"2026-08-20",exact:true})).toBeVisible();
+ await expect(page.getByRole("cell",{name:/purchase.xlsx/})).toBeAttached();
+ for(const dark of [false,true]){await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+});
+test("workspace provenance uses company/date scope and fits mobile",async({page})=>{
+ await page.route("**/api/pharmacy/payables?**",r=>r.fulfill({json:{asOf:"2026-12-08",totals:{outstanding:70,overdue:70,discountAtRisk:0,openCount:1},bySupplier:[],priority:[],totalPriority:0,page:1,limit:10}}));
+ await page.route("**/api/pharmacy/inventory?**",r=>r.fulfill({json:{asOf:"2026-08-31",totals:{skus:1,value:100,stockPeriod:"2026-08",reorder:0,belowMin:0,stockout:0,overstock:0,slow:0,expired:0,expiring90:0},reorder:[],expiring:[],page:1,limit:10,total:0}}));
+ const requests:URL[]=[];
+ await page.route("**/api/pharmacy/kpi-sources?**",r=>{
+  const url=new URL(r.request().url());requests.push(url);
+  const metric=url.searchParams.get("metric")!;
+  return r.fulfill({json:{metric,company:"zifam",period:"month",from:"2026-08-01",to:"2026-08-31",amount:metric==="sales"?175:metric==="stock"?100:70,totalSources:1,totalRecords:1,unavailableRecords:0,rows:[{component:metric,fileName:"client.xlsx",sheetName:"August",records:1,amount:metric==="sales"?175:metric==="stock"?100:70}],page:1,limit:25}});
+ });
+ await page.setViewportSize({width:390,height:844});
+ for(const [path,label,metric] of [["sales","Sales","sales"],["inventory","Stock Value","stock"],["payables","AP Outstanding","ap"]]){
+  await page.goto(`/pharmacy/${path}?period=month&year=2026&month=8&company=zifam`);
+  await page.getByRole("button",{name:`View source for ${label}`,exact:true}).click();
+  await expect(page.getByRole("dialog")).toContainText("client.xlsx");
+  const request=requests.at(-1)!;
+  expect(request.searchParams.get("company")).toBe("zifam");expect(request.searchParams.get("month")).toBe("8");expect(request.searchParams.get("metric")).toBe(metric);
+  for(const dark of [false,true]){
+   await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  }
+ }
+});
 test("shares company scope between Overview and Sales and preserves it when dates change", async ({ page }) => {
   await page.goto("/pharmacy?period=month&year=2026&month=8");
   await expect(page.getByRole("heading", { name: "CEO Overview" })).toBeVisible();
@@ -381,7 +417,7 @@ test("KPI source dialogs load lazily with the selected company and period",async
  await page.keyboard.press("Escape");
  await page.getByRole("combobox",{name:"Company",exact:true}).click();await page.getByRole("option",{name:"Other",exact:true}).click();
  await page.getByRole("button",{name:"View source for Sales",exact:true}).click();
- await expect(dialog).toContainText("differs from the displayed card");
+ await expect(dialog).toContainText("differs from the displayed total");
  expect(new URL(requests.at(-1)!).searchParams.get("company")).toBe("other");
 });
 

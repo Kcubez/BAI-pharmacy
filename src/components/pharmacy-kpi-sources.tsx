@@ -18,12 +18,12 @@ export function KpiSourceAction({metric,onClick}:{metric:KpiSourceMetric;onClick
 }
 const amount=(value:number|null)=>value==null?"Unavailable":value.toLocaleString("en-US",{maximumFractionDigits:2});
 export function PharmacyKpiSources({metric,period,company,reportAt,expectedAmount,onClose}:{
-  metric:KpiSourceMetric;period:string;company:string;reportAt?:string;expectedAmount:number|null;onClose:()=>void;
+  metric:KpiSourceMetric;period:string;company:string;reportAt?:string;expectedAmount?:number|null;onClose:()=>void;
 }) {
   const [page,setPage]=useState(1),[limit,setLimit]=useState(25);
   const query=usePharmacyKpiSources(metric,period,company,reportAt,page,limit);
   const data=query.data;
-  const changed=data && (expectedAmount==null ? data.amount!=null : data.amount==null || Math.abs(data.amount-expectedAmount)>0.01);
+  const changed=data && expectedAmount!==undefined && (expectedAmount==null ? data.amount!=null : data.amount==null || Math.abs(data.amount-expectedAmount)>0.01);
   return <Dialog open onOpenChange={open=>{if(!open)onClose();}}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
       <DialogHeader><DialogTitle>{KPI_SOURCE_LABELS[metric]} sources</DialogTitle><DialogDescription>{company?companyLabel(company):"All companies"} · {data?.period==="overall"?"Overall":data?`${data.from} – ${data.to}`:"Selected reporting period"}</DialogDescription></DialogHeader>
@@ -36,7 +36,7 @@ export function PharmacyKpiSources({metric,period,company,reportAt,expectedAmoun
           <span>{data.totalRecords.toLocaleString()} contributing records</span><span className="font-semibold">Source total: {amount(data.amount)}{data.amount!=null?" MMK":""}</span>
         </div>
         {data.unavailableRecords>0 && <p role="status" className="text-sm text-muted-foreground">{data.unavailableRecords} invoice(s) lack enough history to establish this balance. Filenames and counts are shown; amounts are withheld, as on the KPI card.</p>}
-        {changed && <p role="status" className="rounded-lg border border-border p-3 text-sm">Source data differs from the displayed card. It may have changed since the card loaded. Refresh the overview before comparing totals.</p>}
+        {changed && <p role="status" className="rounded-lg border border-border p-3 text-sm">Source data differs from the displayed total. It may have changed since this page loaded. Refresh the report before comparing totals.</p>}
         <div className="min-w-0 max-w-full overflow-x-auto"><Table><TableHeader><TableRow>
           {metric==="comparison" && <TableHead>Component</TableHead>}<TableHead>Excel file</TableHead><TableHead>Sheet</TableHead><TableHead className="text-right">Records</TableHead><TableHead className="text-right">{metric==="comparison"?"Contribution":"Amount"} (MMK)</TableHead>
         </TableRow></TableHeader><TableBody>
@@ -54,4 +54,16 @@ export function PharmacyKpiSources({metric,period,company,reportAt,expectedAmoun
       </div>}
     </DialogContent>
   </Dialog>;
+}
+
+/** Page-level provenance keeps existing KPI card layouts intact. */
+export function PharmacyWorkspaceSources({metric,period,company,note,expectedAmount}:{
+  metric:KpiSourceMetric;period:string;company:string;note:string;expectedAmount?:number|null;
+}) {
+  const [open,setOpen]=useState(false);
+  return <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+    <KpiSourceAction metric={metric} onClick={()=>setOpen(true)}/>
+    <span className="min-w-0 break-words">{note}</span>
+    {open && <PharmacyKpiSources metric={metric} period={period} company={company} expectedAmount={expectedAmount} onClose={()=>setOpen(false)}/>}
+  </div>;
 }

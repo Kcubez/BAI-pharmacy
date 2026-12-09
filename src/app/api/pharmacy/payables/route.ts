@@ -15,6 +15,7 @@ type PriorityRow = {
   invoiceDate: Date | null; dueDate: Date | null; creditTermDays: number | null; amount: number;
   sourceFileName: string | null; sourceSheet: string | null; dueDateEstimated: boolean;
   status: string; overdue: boolean; dueSoon: boolean; discountAtRisk: number; priority: number;
+  paidDate: Date | null;
 };
 
 // GET /api/pharmacy/payables — DB grouped supplier totals + DB paginated queue.
@@ -35,7 +36,23 @@ export async function GET(req: NextRequest) {
 
   const { page, limit } = paging.data;
   const search = req.nextUrl.searchParams.get("q")?.trim() ?? "";
-  const cacheKey = `payables-company-v2:${req.nextUrl.searchParams.toString()}`;
+  const view=req.nextUrl.searchParams.get("view")??"open";
+  if(!["open","settled"].includes(view))return NextResponse.json({message:"Invalid payables view"},{status:400});
+  if(view==="settled") {
+    const where=Prisma.sql`user_id=${session.user.id} AND deleted_at IS NULL AND status='paid'
+      ${resolved.period==="overall"?Prisma.empty:Prisma.sql`AND invoice_date>=${start} AND invoice_date<${end}`}
+      ${companyWhere(Prisma.sql`COALESCE(NULLIF(trim(company_name),''),supplier_name)`,company)}
+      ${search?Prisma.sql`AND concat_ws(' ',supplier_name,invoice_number,po_number) ILIKE ${`%${search}%`}`:Prisma.empty}`;
+    const [rows,count]=await Promise.all([
+      prisma.$queryRaw<Array<{id:string;supplierName:string|null;invoiceNumber:string;invoiceDate:Date|null;paidDate:Date|null;amount:number;sourceFileName:string|null;sourceSheet:string|null}>>(Prisma.sql`
+        SELECT id,supplier_name AS "supplierName",invoice_number AS "invoiceNumber",invoice_date AS "invoiceDate",paid_date AS "paidDate",
+          COALESCE(net_amount,amount,0)::double precision AS amount,source_file_name AS "sourceFileName",source_sheet AS "sourceSheet"
+        FROM purchase_invoice WHERE ${where} ORDER BY paid_date DESC NULLS LAST,id LIMIT ${limit} OFFSET ${(page-1)*limit}`),
+      prisma.$queryRaw<Array<{count:bigint}>>(Prisma.sql`SELECT count(*)::bigint AS count FROM purchase_invoice WHERE ${where}`),
+    ]);
+    return NextResponse.json({rows,page,limit,total:Number(count[0]?.count??0)}, {headers:{"Cache-Control":"private, no-store"}});
+  }
+  const cacheKey = `payables-company-v3:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const today = new Date().toISOString().slice(0, 10);
     const dueDate = Prisma.sql`COALESCE(due_date::date, CASE WHEN invoice_date IS NOT NULL AND credit_term_days >= 0 THEN invoice_date::date + credit_term_days END)`;
@@ -79,6 +96,7 @@ export async function GET(req: NextRequest) {
           invoice_date AS "invoiceDate", ${dueDate} AS "dueDate", credit_term_days AS "creditTermDays",
           (due_date IS NULL AND invoice_date IS NOT NULL AND credit_term_days >= 0) AS "dueDateEstimated",
           source_file_name AS "sourceFileName", source_sheet AS "sourceSheet",
+          paid_date AS "paidDate",
           ${amount}::double precision AS amount, status, ${overdue} AS overdue, ${dueSoon} AS "dueSoon",
           ${discountAtRisk}::double precision AS "discountAtRisk",
           (${daysOverdue} * LN(${amount} + 10) + ${discountAtRisk} / 100000)::double precision AS priority

@@ -8,7 +8,7 @@ import {parseArParams,readArReport} from "@/lib/pharmacy-ar";
 import {pharmacyOpenArSummary} from "@/generated/prisma/sql";
 let pool:Pool;
 const base={user_id:"fixture",deleted_at:null,company_name:"Zifam",invoice_date:"2026-08-01",payment_status:"pending"};
-const rows=[
+const rows:Array<Record<string,unknown>>=[
  {...base,id:"old",net_amount:100,invoice_date:"2026-06-01",due_date:"2026-07-31"},
  {...base,id:"paid-later",net_amount:200,invoice_date:"2026-08-05",due_date:"2026-08-15",payment_status:"paid",paid_date:"2026-09-05"},
  {...base,id:"paid-on-date",net_amount:300,due_date:"2026-08-15",payment_status:"paid",paid_date:"2026-08-31"},
@@ -26,7 +26,8 @@ const rows=[
  {...base,id:"missing-payment",company_name:"Hero",payment_status:"paid",paid_date:null,net_amount:500},
 ];
 async function execute(q:{text?:string;sql:string;values:unknown[]|readonly unknown[]}){
- const values=[...q.values,JSON.stringify(rows)];
+ // Match Prisma adapter's UTC serialization when running the SQL through pg directly.
+ const values=[...q.values.map(v=>v instanceof Date?v.toISOString():v),JSON.stringify(rows)];
  return (await pool.query(`WITH receivable AS (SELECT * FROM jsonb_populate_recordset(NULL::public.receivable,$${values.length}::jsonb)), result AS (${q.text??q.sql}) SELECT * FROM result`,values)).rows;
 }
 beforeAll(()=>{if(process.env.CHECK_AR_ASOF_SQL!=="1")return;loadEnvConfig(process.cwd());pool=new Pool({connectionString:process.env.DATABASE_URL,max:1});mocks.raw.mockImplementation(execute);});
@@ -53,6 +54,26 @@ it.skipIf(process.env.CHECK_AR_ASOF_SQL!=="1")("reconstructs settlements, inclus
  const missingMonthly=await readArReport("fixture",{...input(),company:"nnmm",period:"month",from:"2026-08-01",to:"2026-09-01"});expect(missingMonthly.available).toBe(false);
  const settled=await readArReport("fixture",{...input(),asOf:"2026-09-05"});expect(settled.priority.map(r=>r.id)).not.toContain("paid-later");
  const empty=await readArReport("fixture",{...input(),company:"absent"});expect(empty).toMatchObject({available:true,total:{count:0,amount:0}});
+},60000);
+
+it.skipIf(process.env.CHECK_AR_ASOF_SQL!=="1")("uses supplied return dates inclusively without subtracting returns twice",async()=>{
+ const start=rows.length;
+ rows.push(
+  {...base,id:"dated",company_name:"Ashro",net_amount:80,amount:100,return_amount:20,return_date:"2026-08-12"},
+  {...base,id:"gross-only",company_name:"Ashro",net_amount:null,amount:100,return_amount:20,return_date:"2026-08-12"},
+  {...base,id:"full-return",company_name:"Ashro",net_amount:0,amount:100,return_amount:100,return_date:"2026-08-12",payment_status:"return"},
+  {...base,id:"paid-after-return",company_name:"Ashro",net_amount:80,amount:100,return_amount:20,return_date:"2026-08-12",payment_status:"paid",paid_date:"2026-08-20"},
+  {...base,id:"undated",company_name:"Ashro",net_amount:80,amount:100,return_amount:20},
+ );
+ try {
+  for(const [asOf,amount,count]of [["2026-08-11",400,4],["2026-08-12",240,3],["2026-08-20",160,2]] as const){
+   const data=await readArReport("fixture",{...input(),company:"ashro",asOf});
+   expect(data.verified.total).toEqual({amount,count});expect(data.review.map(r=>r.id)).toEqual(["undated"]);
+   const cutoff=new Date(`${asOf}T00:00:00Z`);cutoff.setUTCDate(cutoff.getUTCDate()+1);
+   const summary=await execute(pharmacyOpenArSummary(cutoff,"fixture",["pending","overdue"],true,"ashro"));
+   expect(summary[0].outstanding).toBe(amount);expect(Number(summary[0].invoices)).toBe(count);
+  }
+ }finally{rows.splice(start);}
 },60000);
 
 it.skipIf(process.env.CHECK_AR_LIVE!=="1")("checks the actual June 30 return exception read-only",async()=>{
