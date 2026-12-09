@@ -99,7 +99,8 @@ export async function POST(req: NextRequest) {
           }
           case "sales_maei": {
             const rows=parseMaEiSheet(sheet,session.user.id),coverage=salesCoverage("MAEI",rows.map(row=>row.saleDate));
-            return {sheetName:sheet.sheetName,kind,rows:rows.length,note:`Reporting dates ${coverage.from} to ${coverage.to}; amounts use sale dates, not the file name.`};
+            const missingAmounts = rows.filter(row => row.amount == null).length;
+            return {sheetName:sheet.sheetName,kind,rows:rows.length,note:`Reporting dates ${coverage.from} to ${coverage.to}.${missingAmounts ? ` Review ${missingAmounts} lines with no Amount.` : ""}`};
           }
           case "sales_mega":
             return { sheetName: sheet.sheetName, kind, rows: parseMegaSheet(sheet, session.user.id).length };

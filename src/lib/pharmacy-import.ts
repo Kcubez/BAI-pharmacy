@@ -80,7 +80,7 @@ export function readPharmacyWorkbook(fileBuffer: Buffer): SheetRef[] {
     // have title + From/To + group rows above the header, so fall back to a
     // deep scan (top 12 rows) for a row with >=2 recognised columns.
     const FAST_ANCHORS = new Set([
-      "po number", "invoice number", "item code", "invoice no.",
+      "po number", "invoice number", "item code", "invoice no.", "invoice no",
       "ref no", "order no",
     ]);
     const BROAD_ANCHORS = new Set([
@@ -154,6 +154,7 @@ export function detectPharmaSheetKind(sheet: SheetRef): PharmaSheetKind {
     return "stock";
   if (/^(june|july|august)$/.test(name) && h.includes("invoice no.")) return "receivable";
   if (name.startsWith("ma ei")) return "sales_maei";
+  if (name === "zifam" && ["date", "ref no", "item description", "sale qty", "amount"].every(key => h.includes(key))) return "sales_maei";
   if (name.startsWith("mega")) return "sales_mega";
 
   if (!/return/.test(sheet.titleHint) && h.includes("category") && h.includes("code")
