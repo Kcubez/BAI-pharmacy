@@ -118,7 +118,7 @@ export async function GET(req: NextRequest) {
           paid_date AS "paidDate",
           ${amount}::double precision AS amount, status, ${overdue} AS overdue, ${dueSoon} AS "dueSoon",
           ${discountAtRisk}::double precision AS "discountAtRisk",
-          (${daysOverdue} * LN(${amount} + 10) + ${discountAtRisk} / 100000)::double precision AS priority
+          (${daysOverdue} * LN(GREATEST(${amount}, 0) + 10) + ${discountAtRisk} / 100000)::double precision AS priority
         FROM purchase_invoice WHERE ${baseFilter} ${searchFilter}
         ORDER BY ${dueDate} ASC NULLS LAST, COALESCE(net_amount, amount, 0) DESC, id ASC
         OFFSET ${(page - 1) * limit} LIMIT ${limit}`),

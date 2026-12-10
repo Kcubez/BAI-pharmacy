@@ -536,7 +536,8 @@ export function parseInvoiceSheet(sheet: SheetRef, userId: string): ParsedInvoic
         inTimeDiscRate: toRate(get("in time payment percent")),
         inTimeDiscAmt: toNumber(get("in time payment amount")),
         taxAmount: toNumber(get("tax")),
-        netAmount: toNumber(get("amount after dealer comm", "total(amount after dealer+in tiime)")),
+        netAmount: toNumber(get("total(amount after dealer+in tiime)", "total(amount after dealer+in time)"))
+          ?? toNumber(get("amount after dealer comm")),
         creditNote: toNumber(get("credit note")),
         status: mapInvoiceStatus(get("status")),
         overdueDays: toNumber(get("overdue days")),

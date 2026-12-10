@@ -4,8 +4,21 @@ import { existsSync, readFileSync } from "node:fs";
 const mocks = vi.hoisted(() => ({ findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { receivable: mocks } }));
 vi.mock("@/lib/demand-parser", () => ({ parseExcelDate: (v: unknown) => v ? new Date(String(v)) : null }));
-import { parseStockSheet, readPharmacyWorkbook, importReceivableSheet, parseReceivableSheet } from "@/lib/pharmacy-import";
+import { parseInvoiceSheet, parseStockSheet, readPharmacyWorkbook, importReceivableSheet, parseReceivableSheet } from "@/lib/pharmacy-import";
 const arSheet = (sheetName: string) => ({ sheetName, titleHint: "", rows: [{ "Invoice No.": "1", "Customer Name": "Customer", "Payment Status": "Paid", "Net Amount": 100, "Paid Date": "2026-08-01" }] });
+
+it("uses the final purchase invoice total, including zero and credits", () => {
+  const rows = parseInvoiceSheet({
+    sheetName: "Invoice",
+    titleHint: "",
+    rows: [85, 0, -25, null].map((total, index) => ({
+      "Invoice Number": String(index + 1),
+      "Amount After dealer comm": 100,
+      "TOTAL(amount after dealer+in tiime)": total,
+    })),
+  }, "user");
+  expect(rows.map(row => row.netAmount)).toEqual([85, 0, -25, 100]);
+});
 beforeEach(() => {
   mocks.findMany.mockResolvedValue([]);
   mocks.createMany.mockResolvedValue({ count: 0 });
