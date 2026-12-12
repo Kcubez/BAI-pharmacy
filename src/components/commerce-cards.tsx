@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Award, Bot, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Award, Bot, ChevronDown, ChevronUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -60,6 +60,7 @@ export function ServiceKpiCard({
   markerPercent = 100,
   emptyState,
   sourceAction,
+  reportLink,
   accent,
 }: {
   title: string;
@@ -72,6 +73,7 @@ export function ServiceKpiCard({
   progressPercent?: number;
   markerPercent?: number;
   sourceAction?: React.ReactNode;
+  reportLink?: { href: string; label: string };
   emptyState?: { asOf: string; description: string; href: string; actionLabel: string };
   accent: CardAccent;
 }) {
@@ -94,7 +96,7 @@ export function ServiceKpiCard({
   const valueSize = 'text-2xl';
   const targetSize = 'text-xs';
   return (
-    <section className={`rounded-xl border border-border border-l-4 ${accent.border} bg-card p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[box-shadow,border-color] duration-200 hover:shadow-md`}>
+    <section className={`relative flex flex-col rounded-xl border border-border border-l-4 ${accent.border} bg-card p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-[box-shadow,border-color] duration-200 hover:shadow-md`}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-[11px] font-semibold tracking-[0.01em] text-muted-foreground">{title}</p>
         <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${accent.iconBg}`}>
@@ -106,9 +108,9 @@ export function ServiceKpiCard({
           <p className="text-xs text-muted-foreground">As of {emptyState.asOf}</p>
           <p className="mt-2 text-lg font-semibold leading-snug text-foreground">Payment history needed</p>
           <p className="mt-2 text-xs leading-5 text-muted-foreground">{emptyState.description}</p>
-          <Link href={emptyState.href} className="mt-auto inline-flex min-h-9 items-center pt-2 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          {!reportLink && <Link href={emptyState.href} className="mt-auto inline-flex min-h-9 items-center pt-2 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {emptyState.actionLabel} →
-          </Link>
+          </Link>}
         </div>
       ) : (
         <>
@@ -126,7 +128,17 @@ export function ServiceKpiCard({
       </div>
         </>
       )}
-      {sourceAction && <div className="mt-2">{sourceAction}</div>}
+      {(reportLink || sourceAction) && (
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-2">
+          {reportLink && (
+            <Link href={reportLink.href} className="inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-primary underline-offset-4 hover:underline after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring">
+              {reportLink.label}
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          )}
+          {sourceAction && <div className="relative z-10 [&_button]:text-muted-foreground">{sourceAction}</div>}
+        </div>
+      )}
     </section>
   );
 }

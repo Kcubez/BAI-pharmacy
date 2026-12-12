@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback, useMemo, useTransition } from "react"
 export type PeriodMode = "overall" | "day" | "month" | "year" | "custom";
 
 export type DateFilterOptions = {
-  /** Used on a new tab when this page has no saved filter. */
+  /** Used on a new tab when there is no saved filter for this key. */
   defaultPeriod?: PeriodMode;
   /** Set false for a deliberately ephemeral filter. */
   persist?: boolean;
@@ -98,8 +98,8 @@ function canonicalParams(current: URLSearchParams, state: FilterState) {
 }
 
 /**
- * URL-first date filter with optional per-page session persistence.
- * Explicit URLs always win; a bare URL restores only this page's saved filter.
+ * URL-first date filter with optional session persistence by key.
+ * Explicit URLs win; a bare URL restores the saved filter for this key.
  */
 export function useDateFilter(storageKey: string, options: DateFilterOptions = {}) {
   const now = useMemo(() => new Date(), []);
@@ -137,25 +137,25 @@ export function useDateFilter(storageKey: string, options: DateFilterOptions = {
       // This synchronises readiness with the URL navigation above; no data
       // query may start until that external navigation is settled.
       setIsReady(true);
+      if (persist) {
+        try {
+          sessionStorage.setItem(`${storageKey}:filter`, JSON.stringify(desired));
+        } catch {
+          // Storage may be unavailable; the URL still contains the filter.
+        }
+      }
       return;
     }
     setIsReady(false);
-    startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
+    if (pathname.startsWith("/pharmacy")) {
+      window.history.replaceState(null, "", `${pathname}?${next}${window.location.hash}`);
+    } else {
+      startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
+    }
     // The URL state is represented by stateKey; including the object would
     // rerun this synchronisation on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasExplicitPeriod, pathname, persist, router, searchParams, stateKey, storageKey]);
-
-  useEffect(() => {
-    if (!persist || !isReady) return;
-    try {
-      sessionStorage.setItem(`${storageKey}:filter`, JSON.stringify(state));
-    } catch {
-      // Storage can be unavailable in private browsing; filtering still works.
-    }
-    // stateKey fully identifies the persisted filter value.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, persist, stateKey, storageKey]);
 
   const updatePeriod = useCallback((next: Partial<{
     period: PeriodMode; month: number; day: number; year: number; customFrom: string; customTo: string;
@@ -167,13 +167,14 @@ export function useDateFilter(storageKey: string, options: DateFilterOptions = {
     const customFrom = next.customFrom ?? state.customFrom;
     const customTo = next.customTo ?? state.customTo;
     if (nextPeriod === "custom" && (!isDate(customFrom) || !isDate(customTo) || customFrom > customTo)) return;
-    setIsReady(false);
     // Native cutoff/company controls can update history before Next's search
     // snapshot settles. Preserve their current URL values when applying dates.
     const current = typeof window !== "undefined" && window.location.pathname === pathname
       ? new URLSearchParams(window.location.search) : searchParams;
     const params = canonicalParams(current, { period: nextPeriod, year, month, day, customFrom, customTo });
     if(pathname === "/pharmacy/ar") { params.delete("ar-page"); params.delete("ar-review-page"); }
+    if (params.toString() === current.toString()) return;
+    setIsReady(false);
     if (pathname.startsWith("/pharmacy")) {
       // Pharmacy data is fetched by query hooks. Next's supported native
       // history integration updates useSearchParams without an RSC navigation

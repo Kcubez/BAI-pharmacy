@@ -59,6 +59,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { PharmacyDataManagement } from "@/components/pharmacy-data-management";
 import { DestructiveConfirmDialog } from "@/components/ui/destructive-confirm-dialog";
 import {
+  periodQuery,
   usePharmacyAr,
   useExportPharmacyAr,
   usePharmacyDeleteAll,
@@ -397,8 +398,11 @@ function companyDetailsLink(link: string, company: string) {
   return `${url.pathname}?${url.searchParams}`;
 }
 
+// Reuse the saved CEO Overview selection across pharmacy reporting pages.
+const PHARMACY_REPORTING_DATE_KEY = "pharmacy_filter:overview";
+
 function OverviewView() {
-  const filter = useDateFilter("pharmacy_filter:overview", { defaultPeriod: "month" });
+  const filter = useDateFilter(PHARMACY_REPORTING_DATE_KEY, { defaultPeriod: "month" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
   const q = usePharmacyOverview(periodKey, filter.isReady && companyFilter.isReady, companyFilter.company);
@@ -415,6 +419,11 @@ function OverviewView() {
         ar:d.ar.available===false?null:d.ar.outstanding,ap:d.ap.outstanding,stock:d.stock.value,comparison:d.cash.net};
       setSource({metric,scope:sourceScope,expectedAmount:amounts[metric],reportAt:d.sourceContext?.reportAt});
     }}/>;
+  }
+  function reportLink(path: string, label: string, hash = "") {
+    const params = new URLSearchParams(periodQuery(periodKey));
+    params.set("company", companyFilter.company);
+    return { href: `${path}?${params}${hash}`, label };
   }
   const showTargets = !companyFilter.company && (filter.period === "month" || filter.period === "year");
   return (
@@ -458,38 +467,38 @@ function OverviewView() {
             }}
           />}
           <FadeIn className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <ServiceKpiCard sourceAction={sourceAction("sales")} title="Sales" value={mmk(d.sales.total)}
+            <ServiceKpiCard reportLink={reportLink("/pharmacy/sales", "View Sales Analysis")} sourceAction={sourceAction("sales")} title="Sales" value={mmk(d.sales.total)}
               target={d.sales.target ? `${mmk(d.sales.target)} MMK` : companyFilter.company ? "Company target unavailable" : "No target"}
               expected={d.sales.kpi.expected != null ? `Expected: ${mmk(d.sales.kpi.expected)} · ${d.sales.lines} lines` : `${d.sales.lines} lines`}
               status={d.sales.kpi.status} statusTone={d.sales.kpi.tone === "emerald" ? "good" : d.sales.kpi.tone === "red" ? "bad" : "muted"}
               icon={TrendingUp} progressPercent={d.sales.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.sky} />
-            <ServiceKpiCard sourceAction={sourceAction("collection")} title="Collection" value={mmk(d.collection.total)}
+            <ServiceKpiCard reportLink={reportLink("/pharmacy/ar", "View AR & Collection")} sourceAction={sourceAction("collection")} title="Collection" value={mmk(d.collection.total)}
               target={d.collection.target ? `${mmk(d.collection.target)} MMK` : companyFilter.company ? "Company target unavailable" : "No target"}
               expected={d.collection.kpi.expected != null ? `Expected: ${mmk(d.collection.kpi.expected)} · ${d.collection.invoices} paid` : `${d.collection.invoices} invoices paid`}
               status={d.collection.kpi.status} statusTone={d.collection.kpi.tone === "emerald" ? "good" : d.collection.kpi.tone === "red" ? "bad" : "muted"}
               icon={Wallet} progressPercent={d.collection.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.emerald} />
-            <ServiceKpiCard sourceAction={sourceAction("purchases")} title="Purchases" value={mmk(d.purchases.total)}
+            <ServiceKpiCard reportLink={reportLink("/pharmacy/payables", "View Supplier Payables")} sourceAction={sourceAction("purchases")} title="Purchases" value={mmk(d.purchases.total)}
               target={d.purchases.target ? `${mmk(d.purchases.target)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={`${d.purchases.invoices} invoices`} status={d.purchases.kpi.status}
               statusTone={d.purchases.kpi.tone === "emerald" ? "good" : d.purchases.kpi.tone === "red" ? "bad" : "muted"}
               icon={ReceiptText} progressPercent={d.purchases.kpi.progress} accent={CARD_ACCENTS.red} />
-            <ServiceKpiCard sourceAction={sourceAction("ar")} title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)}
+            <ServiceKpiCard reportLink={reportLink("/pharmacy/ar", "View AR Aging")} sourceAction={sourceAction("ar")} title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)}
               target={d.ar.limit != null ? `${mmk(d.ar.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={d.ar.available === false ? "Historical balance unavailable\nPayment dates or invoice dates missing" : `Overdue ${mmk(d.ar.overdue)}\n${mmk(d.ar.openCount)} open invoices${d.ar.dataPeriod ? ` · latest source: ${d.ar.dataPeriod}` : ""}`}
               status={d.ar.available === false ? "Unavailable" : d.ar.kpi.status}
               statusTone={d.ar.available === false ? "muted" : d.ar.kpi.tone === "emerald" ? "good" : d.ar.kpi.tone === "red" ? "bad" : "muted"}
               emptyState={d.ar.available === false ? { asOf: d.ar.asOf, description: "ဒီရက်အထိ ရရန်ကျန်ငွေတွက်ဖို့ ငွေရှင်းမှတ်တမ်း လိုအပ်ပါတယ်။", href: "/pharmacy/ar", actionLabel: "View customer invoices" } : undefined}
               icon={Users} progressPercent={d.ar.available === false ? 0 : d.ar.kpi.progress} accent={CARD_ACCENTS.amber} />
-            <ServiceKpiCard sourceAction={sourceAction("ap")} title="AP Outstanding" value={mmk(d.ap.outstanding)}
+            <ServiceKpiCard reportLink={reportLink("/pharmacy/payables", "View Supplier Payables")} sourceAction={sourceAction("ap")} title="AP Outstanding" value={mmk(d.ap.outstanding)}
               target={d.ap.limit != null ? `${mmk(d.ap.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={`Overdue ${mmk(d.ap.overdue)}\n${mmk(d.ap.openCount)} open invoices · selected invoice period`} status={d.ap.kpi.status}
               statusTone={d.ap.kpi.tone === "emerald" ? "good" : d.ap.kpi.tone === "red" ? "bad" : "muted"}
               icon={Truck} progressPercent={d.ap.kpi.progress} accent={CARD_ACCENTS.orange} />
-            <ServiceKpiCard sourceAction={sourceAction("stock")} title={d.stock.period ? `Stock Value · ${d.stock.period}` : "Stock Value"} value={mmk(d.stock.value)} target={`${d.stock.skus} SKUs`}
+            <ServiceKpiCard reportLink={reportLink("/pharmacy/inventory", "View Inventory")} sourceAction={sourceAction("stock")} title={d.stock.period ? `Stock Value · ${d.stock.period}` : "Stock Value"} value={mmk(d.stock.value)} target={`${d.stock.skus} SKUs`}
               expected={d.stock.period ? `Month-end snapshot · ${d.stock.period}\nLatest available as of ${d.stock.asOf}` : "No snapshot available for this period"}
               status={d.stock.skus > 0 ? (d.stock.period && d.stock.asOf && d.stock.period < d.stock.asOf.slice(0, 7) ? "Older snapshot" : "Snapshot") : "No stock yet"}
               statusTone={d.stock.skus > 0 ? "good" : "muted"} icon={Package} accent={CARD_ACCENTS.violet} />
-            <ServiceKpiCard sourceAction={sourceAction("comparison")} title="Collection − Purchases" value={mmk(d.cash.net)} target=""
+            <ServiceKpiCard reportLink={reportLink("/pharmacy", "View comparison", "#collections-vs-purchases")} sourceAction={sourceAction("comparison")} title="Collection − Purchases" value={mmk(d.cash.net)} target=""
               expected="Invoice comparison · not cash balance" status={d.cash.net >= 0 ? "Positive" : "Negative"}
               statusTone={d.cash.net >= 0 ? "good" : "bad"} icon={DollarSign} accent={CARD_ACCENTS.indigo} />
           </FadeIn>
@@ -577,7 +586,7 @@ function OverviewView() {
               </div>
               <CommerceBarChart unit="MMK" data={(d.salesTrend ?? []).map((t) => ({ label: t.month, value: t.amount }))} />
           </section>
-          <section className="min-w-0 bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
+          <section id="collections-vs-purchases" className="scroll-mt-6 min-w-0 bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
                 <div className="flex justify-between items-center mb-4 border-b-2 border-border pb-3">
                   <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
                     <DollarSign className="w-4 h-4 text-indigo-500" />Collections vs purchases
@@ -594,7 +603,7 @@ function OverviewView() {
 // ─── Sales ───────────────────────────────────────────────────────────────────
 
 function SalesView() {
-  const filter = useDateFilter("pharmacy_filter:sales", { defaultPeriod: "month" });
+  const filter = useDateFilter(PHARMACY_REPORTING_DATE_KEY, { defaultPeriod: "month" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
   const q = usePharmacySales(periodKey, filter.isReady && companyFilter.isReady, companyFilter.company);
@@ -712,7 +721,7 @@ function SalesView() {
 // ─── AR ──────────────────────────────────────────────────────────────────────
 
 function ArView() {
-  const filter = useDateFilter("pharmacy_filter:ar", { defaultPeriod: "overall" });
+  const filter = useDateFilter(PHARMACY_REPORTING_DATE_KEY, { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
   const { selectedAsOf, today, setAsOf } = usePharmacyAsOf();
@@ -895,7 +904,7 @@ function ArView() {
 // ─── Inventory ───────────────────────────────────────────────────────────────
 
 function InventoryView() {
-  const filter = useDateFilter("pharmacy_filter:inventory", { defaultPeriod: "overall" });
+  const filter = useDateFilter(PHARMACY_REPORTING_DATE_KEY, { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
   const [tab, setTab] = useQueryState(
@@ -1104,7 +1113,7 @@ function InventoryView() {
 // ─── Payables ────────────────────────────────────────────────────────────────
 
 function PayablesView() {
-  const filter = useDateFilter("pharmacy_filter:payables", { defaultPeriod: "overall" });
+  const filter = useDateFilter(PHARMACY_REPORTING_DATE_KEY, { defaultPeriod: "overall" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
   const { selectedAsOf, today, setAsOf } = usePharmacyAsOf(["ap-page", "ap-supplier-page"]);
@@ -1667,7 +1676,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
 // ─── Team ────────────────────────────────────────────────────────────────────
 
 function TeamView() {
-  const filter = useDateFilter("pharmacy_filter:team", { defaultPeriod: "month" });
+  const filter = useDateFilter(PHARMACY_REPORTING_DATE_KEY, { defaultPeriod: "month" });
   const periodKey = filterToPeriodKey(filter);
   const companyFilter = usePharmacyCompany();
   const q = usePharmacyTeam(periodKey, filter.isReady && companyFilter.isReady, companyFilter.company);

@@ -452,3 +452,38 @@ test("purchase reconciliation requires confirmation and explains reference sheet
  await expect.poll(()=>payload).toContain('name="reconcilePurchases"');
  for(const dark of [false,true]){await page.setViewportSize({width:390,height:844});await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),dark);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);}
 });
+
+test("carries the CEO reporting range to every pharmacy report", async ({ page }) => {
+  await page.goto("/pharmacy?period=month&year=2026&month=8");
+  await page.getByRole("button", { name: "Reporting dates", exact: true }).click();
+  await page.getByLabel("Start date", { exact: true }).fill("2026-08-10");
+  await page.getByLabel("End date", { exact: true }).fill("2026-08-20");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+
+  const sharedRange = /period=custom.*from=2026-08-10.*to=2026-08-20/;
+  await expect(page).toHaveURL(sharedRange);
+  const nav = page.getByRole("navigation", { name: "Primary", exact: true });
+  for (const [label, path] of [
+    ["Sales Analysis", "/pharmacy/sales"],
+    ["AR & Collection", "/pharmacy/ar"],
+    ["Inventory & Reorder", "/pharmacy/inventory"],
+    ["Supplier Payables", "/pharmacy/payables"],
+    ["Team KPI", "/pharmacy/team"],
+    ["CEO Overview", "/pharmacy"],
+  ]) {
+    await nav.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === path && sharedRange.test(url.search));
+    await expect(page.getByRole("button", { name: "Reporting dates", exact: true })).toContainText("10 – 20 Aug 2026");
+  }
+});
+
+test("opens the report from the KPI card and keeps the current filters", async ({ page }) => {
+  await page.goto("/pharmacy?period=month&year=2026&month=8&company=zifam");
+  const report = page.getByRole("link", { name: "View Sales Analysis", exact: true });
+  await expect(report).toHaveAttribute("href", "/pharmacy/sales?period=month&year=2026&month=8&company=zifam");
+  await expect(page.getByRole("link", { name: "View comparison", exact: true })).toHaveAttribute("href", /#collections-vs-purchases$/);
+  await report.click();
+  await expect(page.getByRole("heading", { name: "Sales Analysis", exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Company", exact: true })).toContainText("Zifam");
+  await expect(page.getByRole("button", { name: "Reporting dates", exact: true })).toContainText("1 – 31 Aug 2026");
+});
