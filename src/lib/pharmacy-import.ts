@@ -372,7 +372,7 @@ async function bulkEnrichProducts(
       UPDATE pharma_product AS p SET
         item_name = v.name,
         principal = COALESCE(v.principal, p.principal),
-        unit_price = v.unit_price,
+        unit_price = COALESCE(v.unit_price, p.unit_price),
         updated_at = NOW(),
         deleted_at = NULL,
         deleted_by_user_id = NULL,
@@ -1165,7 +1165,8 @@ export async function importPOSheet(
   sourceFileName: string,
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
-  const rows = parsePOSheet(sheet, userId);
+  const parsed = parsePOSheet(sheet, userId);
+  let rows = parsed;
   const orders = pharmacyImportDb().purchaseOrder;
   const nameBased = rows.flatMap(row => row.legacyImportKey ? [{ ...row, legacyImportKey: row.legacyImportKey }] : []);
   if (nameBased.length) {
@@ -1184,6 +1185,51 @@ export async function importPOSheet(
       byKey.delete(row.legacyImportKey);
       byKey.set(row.importKey, prior);
     }
+  }
+  // Monthly workbooks contain carry-forward order lines. Use the source
+  // month, since the order date itself stays the same across versions.
+  const sourcePeriod = (file: string | null) => {
+    if (!file) return "";
+    try { return purchaseSourcePeriod(file, []); }
+    catch (error) {
+      if (!(error instanceof ImportSourceError)) throw error;
+      return "";
+    }
+  };
+  const period = sourcePeriod(sourceFileName);
+  const groupKey = (key: string) => key.startsWith("ph:po-name:") ? key.replace(/:line:\d+$/, "") : key;
+  const supersededReason = "Superseded by newer monthly PO source";
+  const newerKeys = new Set<string>();
+  const restorableKeys = new Set<string>();
+  if (period && parsed.length) {
+    const groups = new Map<string, string>();
+    const keys = new Set(parsed.map(row => groupKey(row.importKey)));
+    const existing = await orders.findMany({
+      where: { userId, poNumber: { in: [...new Set(parsed.map(row => row.poNumber))] } },
+      select: { id: true, importKey: true, sourceFileName: true, deletedAt: true, deletedReason: true },
+    });
+    for (const row of existing) {
+      if (!row.importKey || row.deletedAt) continue;
+      const key = groupKey(row.importKey);
+      if (!keys.has(key)) continue;
+      const previous = sourcePeriod(row.sourceFileName);
+      if (previous > (groups.get(key) ?? "")) groups.set(key, previous);
+    }
+    rows = parsed.filter(row => (groups.get(groupKey(row.importKey)) ?? "") <= period);
+    const incoming = new Set(rows.map(row => row.importKey));
+    const acceptedGroups = new Set(rows.map(row => groupKey(row.importKey)));
+    const archive: string[] = [];
+    for (const row of existing) {
+      if (!row.importKey || !acceptedGroups.has(groupKey(row.importKey))) continue;
+      if (row.deletedReason === supersededReason && incoming.has(row.importKey)) restorableKeys.add(row.importKey);
+      if (sourcePeriod(row.sourceFileName) >= period) continue;
+      if (incoming.has(row.importKey)) newerKeys.add(row.importKey);
+      else if (!row.deletedAt) archive.push(row.id);
+    }
+    if (archive.length) await orders.updateMany({
+      where: { userId, id: { in: archive }, deletedAt: null },
+      data: { deletedAt: new Date(), deletedByUserId: userId, deletedReason: supersededReason },
+    });
   }
   const metadataConflicts = conflictingPoMetadata(rows);
   const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
@@ -1214,11 +1260,25 @@ export async function importPOSheet(
     entries.push({
       rowIdx, importKey: r.importKey,
       create: { ...data, userId, importKey: r.importKey },
-      update: data,
+      update: { ...data, ...(restorableKeys.has(r.importKey) ? restoreData(userId) : {}) },
     });
   }
-  return bulkWrite(ctx, "po", rows.length, entries,
-    opsFor(userId, orders));
+  const ops = opsFor(userId, orders);
+  const shouldRefresh = (entry: (typeof entries)[number]) => newerKeys.has(entry.importKey) || restorableKeys.has(entry.importKey);
+  const result = await bulkWrite(ctx, "po", parsed.length, entries.filter(entry => !shouldRefresh(entry)), ops);
+  const refresh = entries.filter(shouldRefresh);
+  if (refresh.length) {
+    const updated = await bulkWrite({ ...ctx, overwrite: true }, "po", refresh.length, refresh, ops);
+    result.created += updated.created;
+    result.updated += updated.updated;
+    result.skipped += updated.skipped;
+    result.errors.push(...updated.errors);
+  }
+  result.skipped += parsed.length - rows.length;
+  if (period && result.errors.length) {
+    throw new ImportSourceError("Monthly purchase orders could not be reconciled. No changes were saved.");
+  }
+  return result;
 }
 
 export async function importInvoiceSheet(
