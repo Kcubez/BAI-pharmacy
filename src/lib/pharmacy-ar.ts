@@ -1,3 +1,4 @@
+import { arSnapshotPeriod } from "@/lib/pharmacy-ar-snapshot";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { companyWhere } from "@/lib/pharmacy-company-sql";
@@ -69,9 +70,20 @@ export function arEligibilitySql(userId:string,input:Pick<ArParams,"company"|"as
  )`;
 }
 /** Dates are DATE parameters so host timezone cannot shift a reporting boundary. */
-export function arQueries(userId:string,input:ArParams,exportAll=false) {
+export function arQueries(userId:string,input:ArParams,exportAll=false,snapshotRows?: unknown[]) {
  const {asOf,search,page,limit,sort}=input;
- const ctes=Prisma.sql`${arEligibilitySql(userId,input)}, aged AS (
+ const eligible = snapshotRows
+   ? Prisma.sql`WITH eligible AS (
+       SELECT *, COALESCE(due_date::date, invoice_date::date + credit_terms) AS effective_due,
+         COALESCE(net_amount, amount)::double precision AS effective_outstanding,
+         (COALESCE(net_amount, amount) IS NULL) AS unavailable
+       FROM jsonb_populate_recordset(NULL::public.receivable, ${JSON.stringify(snapshotRows)}::jsonb)
+       WHERE invoice_date::date <= ${asOf}::date
+         AND payment_status IN ('pending', 'overdue')
+         ${companyWhere(Prisma.sql`company_name`,input.company)}
+     )`
+   : arEligibilitySql(userId,input);
+ const ctes=Prisma.sql`${eligible}, aged AS (
    SELECT *,effective_outstanding AS outstanding,
      CASE WHEN effective_due IS NOT NULL THEN GREATEST(0,${asOf}::date-effective_due) END AS days_overdue
    FROM eligible WHERE unavailable OR effective_outstanding<>0
@@ -99,7 +111,7 @@ export function arQueries(userId:string,input:ArParams,exportAll=false) {
   review:Prisma.sql`${ctes} SELECT id,company_name AS "companyName",customer_name AS "customerName",invoice_no AS "invoiceNo",
     to_char(invoice_date,'YYYY-MM-DD') AS "invoiceDate",to_char(paid_date,'YYYY-MM-DD') AS "paidDate",
     amount,net_amount AS "netAmount",return_amount AS "returnAmount",source_file_name AS "sourceFileName",source_sheet AS "sourceSheet",
-    ${uncertaintyReasons(input.historical)} AS reasons
+    ${snapshotRows ? Prisma.sql`ARRAY['missing_amount']::text[]` : uncertaintyReasons(input.historical)} AS reasons
     FROM balances WHERE unavailable ${searchFilter} ORDER BY invoice_date ASC NULLS FIRST,id
     LIMIT ${exportAll?50001:limit} OFFSET ${exportAll?0:(input.reviewPage-1)*limit}`,
   reviewCount:Prisma.sql`${ctes} SELECT count(*)::bigint AS count FROM balances WHERE unavailable ${searchFilter}`,
@@ -107,7 +119,14 @@ export function arQueries(userId:string,input:ArParams,exportAll=false) {
  };
 }
 export async function readArReport(userId:string,input:ArParams,exportAll=false) {
- const queries=arQueries(userId,input,exportAll);
+ const period = input.period === "overall" ? arSnapshotPeriod(input.asOf) : null;
+ const [snapshot] = period ? await prisma.$queryRaw<Array<{ sourceFile: string; sheetName: string; rows: unknown[] }>>(Prisma.sql`
+   SELECT source_file AS "sourceFile", sheet_name AS "sheetName", rows
+   FROM receivable_snapshot
+   WHERE user_id=${userId} AND period=${period}
+     AND EXISTS (SELECT 1 FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL)
+ `) : [];
+ const queries=arQueries(userId,input,exportAll,snapshot?.rows);
  const [summary,priority,count,review,reviewCount]=await Promise.all([
   prisma.$queryRaw<Array<{bucket:string;count:bigint;amount:number}>>(queries.summary),
   prisma.$queryRaw<ArPriorityRow[]>(queries.priority),
@@ -122,6 +141,7 @@ export async function readArReport(userId:string,input:ArParams,exportAll=false)
  const total=summary.filter(r=>r.bucket!=="unavailable").reduce((s,r)=>({amount:s.amount+Number(r.amount),count:s.count+Number(r.count)}),{amount:0,count:0});
  const hidden={amount:null,count:null};
  return {asOf:input.asOf,historical:input.historical,available,unavailableCount,
+  snapshot: snapshot ? { period, sourceFile: snapshot.sourceFile, sheetName: snapshot.sheetName } : null,
   reason:available?null:"A reliable balance needs invoice dates, dated settlements, return adjustments and partial-payment details. The imported files do not contain enough history for this selection.",
   total:available?total:hidden,current:available?get("current"):hidden,overdue:available?overdue:hidden,
   unaged:available?get("unknown"):hidden,buckets:available?buckets:[],

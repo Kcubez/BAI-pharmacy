@@ -774,7 +774,10 @@ function ArView() {
         </div>
       </div>
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">As of Date and invoice dates are independent. Choose Overall to include older invoices. Reporting dates: UTC.</p>
+      <p className="text-xs leading-5 text-muted-foreground">Choose Overall and a month-end As of Date to use an imported monthly snapshot and include older invoices. Reporting dates are UTC.</p>
+      {d?.snapshot && <p className="text-xs text-muted-foreground">
+        Snapshot {d.snapshot.period} · {d.snapshot.sourceFile} · {d.snapshot.sheetName}. Includes unpaid and overdue invoices through {d.asOf}.
+      </p>}
       {(q.isPending || (q.isFetching && !d)) && <Loading />}
       {q.isError && <ErrorBox message="AR aging load မရပါ။" onRetry={() => q.refetch()} />}
       {d?.available === false && <Alert variant="warning">
@@ -1544,7 +1547,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
         <Card>
           <CardHeader>
             {preview.purchaseSource && (kindOption === "auto" || kindOption === "invoice") && <p className="text-sm text-muted-foreground">Purchase source — choose Purchase Invoice and confirm reconciliation: <strong>{preview.purchaseSource.period}</strong> · {preview.purchaseSource.rows} main Invoice records · {preview.purchaseSource.missingInvoiceCount} invoice numbers not supplied. Reference sheets are skipped.</p>}
-            {preview.receivableSnapshot && <p className="text-sm text-muted-foreground">AR snapshot — choose Receivable and confirm replacement: <strong>{preview.receivableSnapshot.sheetName} {preview.receivableSnapshot.period}</strong> · {preview.receivableSnapshot.rows.toLocaleString()} records · {preview.receivableSnapshot.missingInvoiceCount} invoice numbers not supplied. Older snapshot sheets are skipped.</p>}
+            {preview.receivableSnapshot && <p className="text-sm text-muted-foreground">AR snapshot — choose Receivable and confirm replacement: <strong>{preview.receivableSnapshot.sheetName} {preview.receivableSnapshot.period}</strong> · {preview.receivableSnapshot.rows.toLocaleString()} records · {preview.receivableSnapshot.missingInvoiceCount} invoice numbers not supplied. Each month is saved for month-end reporting. The latest sheet updates the active receivables.</p>}
             {(preview.salesCoverage ?? []).filter(range=>kindOption==="auto"||range.kind===kindOption).map(range=><p key={range.sheetName} className="text-sm text-muted-foreground">{range.sheetName}: <strong>{range.from} to {range.to}</strong></p>)}
             {(preview.sourceWarnings ?? []).map(warning=><p key={warning} className="text-sm text-destructive">{warning}</p>)}
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -25,6 +25,7 @@ export async function GET(req:NextRequest){
  const summary=[
   {Field:"Report status",Value:status},{Field:"As of Date",Value:input.asOf},{Field:"Company",Value:companyLabel(input.company)},
   {Field:"Invoice-date filter",Value:input.period==="overall"?"Overall":`${input.from} through ${input.to} (exclusive end)`},
+  ...(data.snapshot ? [{Field:"Monthly snapshot",Value:`${data.snapshot.sourceFile} · ${data.snapshot.sheetName}`}] : []),
   {Field:"Search",Value:input.search||"None"},
   {Field:"Full AR total",Value:partial?"Unavailable — unresolved invoices excluded":data.total.amount??"Unavailable"},
   {Field:"Verified subtotal (entire company/date scope; search does not change it)",Value:verified.amount??0},

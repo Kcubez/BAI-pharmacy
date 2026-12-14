@@ -113,6 +113,7 @@ export interface PharmacyArReviewRow {
  sourceFileName:string|null;sourceSheet:string|null;reasons:string[];
 }
 export interface PharmacyAr {
+  snapshot?: {period:string;sourceFile:string;sheetName:string} | null;
   verified?: {total:{amount:number;count:number};current:{amount:number;count:number};overdue:{amount:number;count:number};unaged:{amount:number;count:number};buckets:Array<{bucket:string;count:number;amount:number}>};
   review?: PharmacyArReviewRow[];
   reviewPage?:number;

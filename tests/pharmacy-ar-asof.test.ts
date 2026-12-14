@@ -36,3 +36,20 @@ it("keeps verified priority and subtotal when another invoice needs review",asyn
  const data=await readArReport("owner",parseArParams(new URLSearchParams("period=overall&asOf=2026-06-30"),now));
  expect(data.available).toBe(false);expect(data.total.amount).toBeNull();expect(data.verified.total).toEqual({amount:100,count:1});expect(data.priority[0].id).toBe("verified");expect(data.review[0].invoiceNo).toBe("8952");
 });
+
+it("uses the saved month-end snapshot for an Overall invoice scope", async () => {
+  mocks.raw.mockImplementation(async (query: {text:string; values:unknown[]}) => {
+    if (query.text.includes("FROM receivable_snapshot")) {
+      expect(query.values).toContain("2026-06");
+      return [{ sourceFile: "AR.xlsx", sheetName: "June", rows: [{ id: "older-invoice" }] }];
+    }
+    expect(query.text).toContain("jsonb_populate_recordset");
+    expect(query.values).toContain('[{"id":"older-invoice"}]');
+    return query.text.includes("GROUP BY bucket") ? [{ bucket: "1-30", count: 1n, amount: 100 }] : [];
+  });
+  const data = await readArReport("owner", parseArParams(new URLSearchParams("period=overall&asOf=2026-06-30"), now));
+  expect(data).toMatchObject({
+    snapshot: { period: "2026-06", sourceFile: "AR.xlsx", sheetName: "June" },
+    total: { count: 1, amount: 100 },
+  });
+});

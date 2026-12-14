@@ -88,7 +88,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
   const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
   if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
   const company = parsedCompany.data;
-  const cacheKey = `overview-v13:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `overview-v14:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await timing.measure("data", () => cached("pharmacy", session.user.id, cacheKey, 60, async () => timing.measure("db", async () => {
     const resolved = parsePeriodParams(req.nextUrl.searchParams);
     const { start, end } = resolvePeriodRange(resolved);
@@ -173,7 +173,10 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
 
     const bankMap = new Map<string, { amount: number; count: number }>();
     for (const r of bankRows) {
-      const k = (r.bank ?? "Unknown").trim() || "Unknown";
+      // Collection rows already have a Paid Date. Legacy blanks follow the
+      // same cash convention as newly imported rows.
+      const bank = r.bank?.trim() || "Cash";
+      const k = bank.toLowerCase() === "cash" ? "Cash" : bank;
       const e = bankMap.get(k) ?? { amount: 0, count: 0 };
       e.amount += r.amount ?? 0;
       e.count += r.invoices ?? 0;

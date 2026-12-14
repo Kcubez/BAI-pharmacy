@@ -3,8 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 const mocks = vi.hoisted(() => ({ findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { receivable: mocks } }));
-vi.mock("@/lib/demand-parser", () => ({ parseExcelDate: (v: unknown) => v ? new Date(String(v)) : null }));
-import { parseInvoiceSheet, parseStockSheet, readPharmacyWorkbook, importReceivableSheet, parseReceivableSheet } from "@/lib/pharmacy-import";
+import { parseMonthlyArSnapshot, parseInvoiceSheet, parseStockSheet, readPharmacyWorkbook, importReceivableSheet, parseReceivableSheet } from "@/lib/pharmacy-import";
 const arSheet = (sheetName: string) => ({ sheetName, titleHint: "", rows: [{ "Invoice No.": "1", "Customer Name": "Customer", "Payment Status": "Paid", "Net Amount": 100, "Paid Date": "2026-08-01" }] });
 
 it("uses the final purchase invoice total, including zero and credits", () => {
@@ -67,3 +66,39 @@ it("excludes snapshot totals and repeated headers", () => {
   expect(rows).toHaveLength(1);
   expect(rows[0].amount).toBe(20);
 });
+
+it("classifies dated collections with a blank bank as cash", () => {
+  const sheet = arSheet("August");
+  const invoice = sheet.rows[0];
+  const rows = parseReceivableSheet({
+    ...sheet,
+    rows: [
+      { ...invoice, Bank: "  " },
+      { ...invoice, Bank: "AYA" },
+      { ...invoice, Bank: " cash " },
+      { ...invoice, Bank: "", "Paid Date": "", "Payment Status": "Unpaid" },
+    ],
+  }, "user");
+  expect(rows.map(row => row.bank)).toEqual(["Cash", "AYA", "Cash", null]);
+});
+
+
+it.skipIf(!existsSync("data-files/03-receivable/jun july aug receivable.xlsx"))(
+  "reconciles the June–August month-end snapshots including carry-forward",
+  () => {
+    const file = "jun july aug receivable.xlsx";
+    const sheets = readPharmacyWorkbook(readFileSync(`data-files/03-receivable/${file}`));
+    for (const [sheetName, period, count, carry, total] of [
+      ["June", "2026-06", 862, 67818364.70, 535989052.17],
+      ["July", "2026-07", 793, 81410876.90, 513740263.74],
+      ["August", "2026-08", 914, 87958779.70, 572476580.55],
+    ] as const) {
+      const rows = parseMonthlyArSnapshot(sheets.find(sheet => sheet.sheetName === sheetName)!, "fixture", period, file);
+      const sum = (items: typeof rows) => items.reduce((total, row) => total + (row.net_amount ?? row.amount ?? 0), 0);
+      expect(rows).toHaveLength(count);
+      expect(sum(rows)).toBeCloseTo(total, 2);
+      expect(sum(rows.filter(row => row.invoice_date.slice(0, 7) < period))).toBeCloseTo(carry, 2);
+      expect(rows.every(row => row.invoice_date.slice(0, 7) <= period)).toBe(true);
+    }
+  },
+);

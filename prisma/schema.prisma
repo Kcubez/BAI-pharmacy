@@ -55,6 +55,7 @@ model User {
   stockReturns          StockReturn[]
   storeInLots           StoreInLot[]
   receivables           Receivable[]
+  receivableSnapshots   ReceivableSnapshot[]
   salesLines            SalesLine[]
 
   @@map("user")
@@ -1056,6 +1057,18 @@ model StoreInLot {
   @@index([userId, expDate])
   @@index([userId, deletedAt, expDate])
   @@map("store_in_lot")
+}
+
+model ReceivableSnapshot {
+  userId     String @map("user_id")
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period     String
+  sourceFile String @map("source_file")
+  sheetName  String @map("sheet_name")
+  rows       Json
+
+  @@id([userId, period])
+  @@map("receivable_snapshot")
 }
 
 model Receivable {

@@ -1,3 +1,4 @@
+import { arSnapshotRows } from "@/lib/pharmacy-ar-snapshot";
 import { purchaseSheetRole, purchaseSourcePeriod } from "@/lib/pharmacy-purchase-source";
 import { ImportSourceError, snapshotPeriod, salesCoverage } from "@/lib/pharmacy-source-policy";
 import { companyEvidenceFromSheets, confirmedProductCompany, createCompanyMatcher, isStockArtifact } from "@/lib/pharmacy-product-company";
@@ -686,6 +687,8 @@ export function parseReceivableSheet(sheet: SheetRef, userId: string): ParsedRec
       : rawStatus.includes("overdue")
         ? "overdue"
         : rawStatus === "unpaid" ? "pending" : rawStatus || "pending";
+    const paidDate = parseExcelDate(get("paid date"));
+    const bank = String(get("bank") ?? "").trim();
     return [
       {
         importKey: occurrence === 1 ? base : `${base}:record:${occurrence}`,
@@ -702,13 +705,21 @@ export function parseReceivableSheet(sheet: SheetRef, userId: string): ParsedRec
         returnDate: parseExcelDate(get("returndate", "return date")),
         saleType: String(get("status") ?? "").trim() || null,
         netAmount: toNumber(get("net amount", "amount")),
-        paidDate: parseExcelDate(get("paid date")),
+        paidDate,
         paymentStatus,
         overdueDays: toNumber(get("overdue days")),
-        bank: get("bank") ? String(get("bank")).trim() : null,
+        bank: bank.toLowerCase() === "cash" ? "Cash" : bank || (paidDate ? "Cash" : null),
       },
     ];
   });
+}
+
+export function parseMonthlyArSnapshot(sheet: SheetRef, userId: string, period: string, fileName: string) {
+  const openRows = sheet.rows.filter(row => {
+    const status = String(makeRowAccessor(row)("payment status") ?? "").trim().toLowerCase();
+    return status === "unpaid" || status === "overdue";
+  });
+  return arSnapshotRows(parseReceivableSheet({ ...sheet, rows: openRows }, userId), period, fileName, sheet.sheetName);
 }
 
 export interface ParsedSale {
@@ -1759,11 +1770,23 @@ async function importPharmacyWorkbookContents(
   if (arSheets.length) {
     if (!opts?.replaceReceivables || opts.onlyKind !== "receivable") throw new ImportSourceError("Select Receivable and confirm Replace complete AR snapshot. Monthly snapshot versions must not be merged.");
     const versions = arSheets.map(sheet => ({sheet, rows: parseReceivableSheet(sheet,userId)})).map(item => ({...item,period:snapshotPeriod(item.sheet.sheetName,sourceFileName,item.rows.map(row=>row.invoiceDate))})).sort((a,b)=>b.period.localeCompare(a.period));
-    if(versions.length>1 && versions[0].period===versions[1].period) throw new ImportSourceError("Multiple AR sheets have the same snapshot month. Supply one authoritative version.");
+    if (new Set(versions.map(version => version.period)).size !== versions.length) throw new ImportSourceError("Multiple AR sheets have the same snapshot month. Supply one authoritative version.");
     const latest = versions[0];
-    if(!latest.rows.length || latest.rows.some(row=>!row.companyName || !row.customerName || !row.invoiceDate || !Number.isFinite(row.netAmount ?? row.amount ?? NaN))) throw new ImportSourceError("AR snapshot has incomplete company, customer, date or balance fields. No records were replaced.");
+    if (versions.some(version => !version.rows.length || version.rows.some(row => !row.companyName || !row.customerName || !row.invoiceDate || !Number.isFinite(row.netAmount ?? row.amount ?? NaN)))) throw new ImportSourceError("AR snapshot has incomplete company, customer, date or balance fields. No records were replaced.");
     const current = await pharmacyImportDb().receivable.findMany({where:{userId,deletedAt:null},select:{sourceSheet:true,sourceFileName:true,invoiceDate:true}});
     for(const row of current) if(snapshotPeriod(row.sourceSheet??"",row.sourceFileName??"",[row.invoiceDate])>latest.period) throw new ImportSourceError("An AR snapshot newer than this file is already active. Older versions cannot replace it.");
+    for (const version of versions) {
+      const snapshot = {
+        sourceFile: sourceFileName,
+        sheetName: version.sheet.sheetName,
+        rows: parseMonthlyArSnapshot(version.sheet, userId, version.period, sourceFileName),
+      };
+      await pharmacyImportDb().receivableSnapshot.upsert({
+        where: { userId_period: { userId, period: version.period } },
+        create: { userId, period: version.period, ...snapshot },
+        update: snapshot,
+      });
+    }
     chosenAr = latest.sheet;
   }
   // Validate every selected sales sheet before changing products or transactions.

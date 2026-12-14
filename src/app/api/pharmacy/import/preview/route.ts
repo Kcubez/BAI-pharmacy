@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
           case "receivable": {
             const rows = parseReceivableSheet(sheet,session.user.id);
             const period = snapshotPeriod(sheet.sheetName,file.name,rows.map(row=>row.invoiceDate));
-            return {sheetName:sheet.sheetName,kind,rows:rows.length,note:`Snapshot ${period}; ${rows.filter(row=>row.invoiceNo==="Not supplied").length} missing invoice numbers. Only the latest snapshot is used when replacement is confirmed.`};
+            return {sheetName:sheet.sheetName,kind,rows:rows.length,note:`Snapshot ${period}; ${rows.filter(row=>row.invoiceNo==="Not supplied").length} missing invoice numbers. This month is saved for month-end AR reports.`};
           }
           case "sales_maei": {
             const rows=parseMaEiSheet(sheet,session.user.id),coverage=salesCoverage("MAEI",rows.map(row=>row.saleDate));
