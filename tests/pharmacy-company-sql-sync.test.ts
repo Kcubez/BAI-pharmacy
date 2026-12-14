@@ -13,3 +13,14 @@ it("has no aliases assigned to conflicting companies", () => {
     assignments.set(token, company.key);
   }
 });
+
+it("applies the parent company aliases only in the sales expressions", async () => {
+  const { companyKey, salesCompanyKey } = await import("@/lib/pharmacy-company");
+  for (const [name, parent] of [
+    ["GLANMARK", "glanmark"], ["Glamour", "nnmm"], ["Hetero", "nnmm"], ["Himalaya", "nnmm"], ["Emcure", "nnmm"],
+    ["Incepta Pharma", "abc"], ["Sirius", "abc"], ["Vega", "abc"], ["ABC Incepta", "abc"],
+    ["ABC Sirius", "abc"], ["ABC Vega", "abc"], ["NOVA", "zifam"],
+  ]) expect(salesCompanyKey(name)).toBe(parent);
+  expect(companyKey("Emcure")).toBe("kcl");
+  expect(companyKey("ABC Incepta")).toBe("abc incepta");
+});

@@ -1,5 +1,5 @@
 import { salesCustomerAliases } from "@/lib/pharmacy-sales-customer-mapping";
-import { pharmacyCompanySchema, companyLabel } from "@/lib/pharmacy-company";
+import { pharmacyCompanySchema, companyLabel, salesCompanyKey } from "@/lib/pharmacy-company";
 import { auth } from "@/lib/auth";
 import { pharmacySalesAnalysis } from "@/generated/prisma/sql";
 import { prisma } from "@/lib/prisma";
@@ -15,16 +15,17 @@ export async function GET(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
-  const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
+  const requestedCompany = req.nextUrl.searchParams.get("company") ?? "";
+  const parsedCompany = pharmacyCompanySchema.safeParse(requestedCompany);
   if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
-  const company = parsedCompany.data;
+  const company = salesCompanyKey(requestedCompany);
   const resolved = parsePeriodParams(req.nextUrl.searchParams);
   const { start, end } = resolvePeriodRange(resolved);
   const paging = pharmacyPageSchema.safeParse({ limit: req.nextUrl.searchParams.get("limit") ?? undefined });
   if (!paging.success) return NextResponse.json({ message: paging.error.issues[0]?.message ?? "Invalid paging" }, { status: 400 });
 
   const topN = paging.data.limit;
-  const cacheKey = `sales-v4:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `sales-v6:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const rows = await prisma.$queryRawTyped(pharmacySalesAnalysis(session.user.id, start, end, topN, company, salesCustomerAliases(session.user.id)));
 

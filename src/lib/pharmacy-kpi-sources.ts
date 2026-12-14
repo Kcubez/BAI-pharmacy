@@ -32,7 +32,7 @@ export function kpiSourcesQuery(userId:string,input:KpiSourceParams) {
   const sales=Prisma.sql`SELECT 'sales'::text AS component,source_file_name,source_sheet,
     COALESCE(amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
     FROM sales_line s WHERE user_id=${userId} AND deleted_at IS NULL
-      AND sale_date>=${start} AND sale_date<${end} ${companyWhere(salesCompanySql(),company)}`;
+      AND sale_date>=${start} AND sale_date<${end} ${companyWhere(salesCompanySql(),company,true)}`;
   const collection=Prisma.sql`SELECT 'collection'::text AS component,source_file_name,source_sheet,
     COALESCE(net_amount,amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
     FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL

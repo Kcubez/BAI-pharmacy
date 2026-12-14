@@ -1,8 +1,8 @@
 // @vitest-environment node
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 import {expect,it,vi} from "vitest";
 vi.mock("@/lib/pharmacy-import-audit",()=>({pharmacyImportDb:()=>{throw Error("No DB in parser test");}}));
-import {parseReceivableSheet,readPharmacyWorkbook} from "@/lib/pharmacy-import";
+import {detectPharmaSheetKind,parseMonthlyArSnapshot,parseReceivableSheet,readPharmacyWorkbook} from "@/lib/pharmacy-import";
 import {singleSalesMonth,snapshotPeriod,salesCoverage} from "@/lib/pharmacy-source-policy";
 
 it("uses source years, not the current year, and rejects ambiguous periods",()=>{
@@ -40,4 +40,30 @@ it("uses actual MA EI report dates while preserving adjacent source periods",()=
 it("keeps partially paid invoices out of the fully paid classification",()=>{
  const rows=parseReceivableSheet({sheetName:"August",titleHint:"",rows:[{"Company Name":"RCP","Customer Name":"Customer","Invoice No.":"P","Invoice Date":46250,"Net Amount":100,"Payment Status":"Partially Paid"}]} ,"owner");
  expect(rows[0].paymentStatus).toBe("partial");
+});
+
+it("resolves abbreviated month tabs without treating report names as abbreviations", () => {
+  expect(snapshotPeriod(" Sep ", "Receivable 2026.xlsx", [])).toBe("2026-09");
+  expect(snapshotPeriod("Sept", "Receivable 2026.xlsx", [])).toBe("2026-09");
+  expect(snapshotPeriod("Oct 2026", "Receivable.xlsx", [])).toBe("2026-10");
+  expect(snapshotPeriod("Nov", "Receivable.xlsx", [new Date("2026-10-12")])).toBe("2026-11");
+  expect(() => snapshotPeriod("Sep Report", "Receivable 2026.xlsx", [])).toThrow();
+});
+
+const newReceivables = "data-files/new data files/Sep Oct Nov Receivable 2026.xlsx";
+it.skipIf(!existsSync(newReceivables))("reconciles the three abbreviated month tabs to the client summaries", () => {
+  const file = "Sep Oct Nov Receivable 2026.xlsx";
+  const sheets = readPharmacyWorkbook(readFileSync(newReceivables)).filter(sheet => detectPharmaSheetKind(sheet) === "receivable");
+  expect(sheets.map(sheet => sheet.sheetName)).toEqual(["Sep", "Oct", "Nov"]);
+  for (const [name, period, count, total] of [
+    ["Sep", "2026-09", 1052, 635881166],
+    ["Oct", "2026-10", 1085, 711416959.05],
+    ["Nov", "2026-11", 1056, 783649505],
+  ] as const) {
+    const sheet = sheets.find(sheet => sheet.sheetName === name)!;
+    expect(snapshotPeriod(sheet.sheetName, file, [])).toBe(period);
+    const rows = parseMonthlyArSnapshot(sheet, "audit", period, file);
+    expect(rows).toHaveLength(count);
+    expect(rows.reduce((sum, row) => sum + (row.net_amount ?? row.amount ?? 0), 0)).toBeCloseTo(total, 2);
+  }
 });

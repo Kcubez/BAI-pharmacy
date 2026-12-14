@@ -1,16 +1,19 @@
 import { Prisma } from "@/generated/prisma/client";
 import master from "@/lib/pharmacy-company-master.json";
+import salesAliases from "@/lib/pharmacy-sales-company-aliases.json";
 import { aliasToken } from "@/lib/pharmacy-company";
 
-const aliases = JSON.stringify(Object.fromEntries(master.flatMap(c => [c.key, ...c.aliases].map(a => [aliasToken(a), c.key]))));
+const aliases = Object.fromEntries(master.flatMap(c => [c.key, ...c.aliases].map(a => [aliasToken(a), c.key])));
+const companyAliases = JSON.stringify(aliases);
+const salesCompanyAliases = JSON.stringify({ ...aliases, ...salesAliases });
 /** SQL equivalent of companyKey; values and user input remain bound parameters. */
-export function companyKeySql(expression: Prisma.Sql): Prisma.Sql {
+export function companyKeySql(expression: Prisma.Sql, sales = false): Prisma.Sql {
   const name = Prisma.sql`regexp_replace(lower(trim(COALESCE(${expression}, ''))), '[[:space:]]+', ' ', 'g')`;
-  return Prisma.sql`COALESCE((${aliases}::jsonb ->> regexp_replace(${name}, '[^a-z0-9]', '', 'g')),
+  return Prisma.sql`COALESCE((${sales ? salesCompanyAliases : companyAliases}::jsonb ->> regexp_replace(${name}, '[^a-z0-9]', '', 'g')),
     NULLIF(regexp_replace(${name}, '^(zifam([[:space:]_-].*)?|nova)$', 'zifam'), ''), 'unknown')`;
 }
-export function companyWhere(expression: Prisma.Sql, company: string): Prisma.Sql {
-  return company ? Prisma.sql`AND ${companyKeySql(expression)} = ${company}` : Prisma.empty;
+export function companyWhere(expression: Prisma.Sql, company: string, sales = false): Prisma.Sql {
+  return company ? Prisma.sql`AND ${companyKeySql(expression, sales)} = ${company}` : Prisma.empty;
 }
 // Aliases are internal SQL identifiers, never request input.
 export function salesCompanySql(alias = "s"): Prisma.Sql {

@@ -18,7 +18,7 @@ it("validates filters without interpreting SQL-like text", () => {
 });
 
 it.each([
-  ["Glanmark", "nnmm", "Ni Ni Myo Myo"], ["HIMALAYA", "nnmm", "Ni Ni Myo Myo"], ["IPCA", "nnmm", "Ni Ni Myo Myo"],
+  ["Glanmark", "glanmark", "Glanmark"], ["HIMALAYA", "nnmm", "Ni Ni Myo Myo"], ["IPCA", "nnmm", "Ni Ni Myo Myo"],
   ["Dr Reddy", "hero", "Hero"], ["Dr.Reddy", "hero", "Hero"], ["Dr.Reddy's", "hero", "Hero"], ["USV", "hero", "Hero"], ["Wockhardt", "hero", "Hero"],
   ["Emcure", "kcl", "KCL"], ["Icon(Sun)", "kcl", "KCL"], ["Surgeway", "medizone", "Medizone"],
   ["Royal Care Plus", "rcp", "RCP"], ["Luckyday", "lucky day", "Lucky Day"], ["Alvor Healthcare", "alvor", "Alvor"],

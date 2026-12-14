@@ -605,7 +605,7 @@ function OverviewView() {
 function SalesView() {
   const filter = useDateFilter(PHARMACY_REPORTING_DATE_KEY, { defaultPeriod: "month" });
   const periodKey = filterToPeriodKey(filter);
-  const companyFilter = usePharmacyCompany();
+  const companyFilter = usePharmacyCompany("sales");
   const q = usePharmacySales(periodKey, filter.isReady && companyFilter.isReady, companyFilter.company);
   const d = q.data;
   return (

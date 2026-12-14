@@ -3,9 +3,11 @@ import { validDateOnly } from "@/lib/date-only";
 export class ImportSourceError extends Error {}
 
 const months = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+const abbreviatedMonthSheet = /^([a-z]{3}|sept)(?:\s+(?:19|20)\d{2})?$/i;
 /** A snapshot's reporting month comes from its sheet, never today's year. */
 export function snapshotPeriod(sheet: string, file: string, dates: Array<Date | string | null>): string {
-  const month = months.findIndex(name => new RegExp(`\\b${name}\\b`,"i").test(sheet));
+  const abbreviation = sheet.trim().match(abbreviatedMonthSheet)?.[1].toLowerCase().slice(0, 3);
+  const month = months.findIndex(name => new RegExp(`\\b${name}\\b`,"i").test(sheet) || name.slice(0, 3) === abbreviation);
   const explicit = `${sheet} ${file}`.match(/\b(20\d{2}|19\d{2})\b/);
   const years = dates.flatMap(value => {
     const date = value instanceof Date ? value : value ? new Date(value) : null;
