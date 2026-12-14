@@ -424,6 +424,7 @@ async function prewarmCaches(
 
 export interface ParsedPO {
   importKey: string;
+  legacyImportKey?: string;
   supplierName: string | null;
   companyName: string | null;
   assignedStaff: string | null;
@@ -444,14 +445,23 @@ export interface ParsedPO {
 }
 
 export function parsePOSheet(sheet: SheetRef, userId: string): ParsedPO[] {
-  return sheet.rows.flatMap((row) => {
+  const rows: ParsedPO[] = sheet.rows.flatMap((row) => {
     const get = makeRowAccessor(row);
     const poNumber = String(get("po number") ?? "").trim();
     if (!poNumber) return [];
-    const itemCode = get("item code") ? String(get("item code")).trim() : null;
+    const rawCode = get("item code");
+    const itemCode = rawCode ? String(rawCode).trim() : null;
+    const itemName = String(get("item name") ?? "").trim() || null;
+    const useItemName = normalizeCode(rawCode) === "0";
+    const normalizedItemName = normalizeName(itemName);
+    if (useItemName && !normalizedItemName) return [];
+    const legacyImportKey = `ph:po:${userId}:${poNumber}:${itemCode ?? "noline"}`;
     return [
       {
-        importKey: `ph:po:${userId}:${poNumber}:${itemCode ?? "noline"}`,
+        importKey: useItemName
+          ? `ph:po-name:${userId}:${JSON.stringify([poNumber, normalizedItemName])}`
+          : legacyImportKey,
+        ...(useItemName ? { legacyImportKey } : {}),
         supplierName: get("supplier name") ? String(get("supplier name")).trim() : null,
         companyName: get("company name") ? String(get("company name")).trim() : null,
         assignedStaff: get("assigned staff") ? String(get("assigned staff")).trim() : null,
@@ -460,8 +470,8 @@ export function parsePOSheet(sheet: SheetRef, userId: string): ParsedPO[] {
         sourceStatus: String(get("status") ?? "").trim() || null,
         deliverDate: parseExcelDate(get("deliver date")),
         arrivalDate: parseExcelDate(get("arrival date")),
-        itemCode,
-        itemName: get("item name") ? String(get("item name")).trim() : null,
+        itemCode: useItemName ? "0" : itemCode,
+        itemName,
         qtyOrdered: toNumber(get("quantity ordered")),
         qtyDelivered: toNumber(get("quantity delivered")),
         focQty: toNumber(get("foc")),
@@ -471,6 +481,17 @@ export function parsePOSheet(sheet: SheetRef, userId: string): ParsedPO[] {
         netAmount: toNumber(get("net amount", "gross amount")),
       },
     ];
+  });
+  const groups = new Map<string, Set<string>>();
+  return rows.flatMap(row => {
+    if (!row.legacyImportKey) return [row];
+    const { legacyImportKey, ...line } = row;
+    const signature = JSON.stringify({ ...line, itemName: normalizeName(line.itemName) });
+    const seen = groups.get(row.importKey) ?? new Set<string>();
+    if (seen.has(signature)) return [];
+    seen.add(signature);
+    groups.set(row.importKey, seen);
+    return [{ ...line, legacyImportKey, importKey: seen.size === 1 ? row.importKey : `${row.importKey}:line:${seen.size}` }];
   });
 }
 
@@ -1145,6 +1166,25 @@ export async function importPOSheet(
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
   const rows = parsePOSheet(sheet, userId);
+  const orders = pharmacyImportDb().purchaseOrder;
+  const nameBased = rows.flatMap(row => row.legacyImportKey ? [{ ...row, legacyImportKey: row.legacyImportKey }] : []);
+  if (nameBased.length) {
+    const existing = await orders.findMany({
+      where: { userId, importKey: { in: nameBased.flatMap(row => [row.importKey, row.legacyImportKey]) } },
+      select: { id: true, importKey: true, itemName: true },
+    });
+    const byKey = new Map(existing.map(row => [row.importKey, row]));
+    for (const row of nameBased) {
+      const prior = byKey.get(row.legacyImportKey);
+      if (!prior || byKey.has(row.importKey) || normalizeName(prior.itemName) !== normalizeName(row.itemName)) continue;
+      await orders.update({
+        where: { id: prior.id },
+        data: { importKey: row.importKey, itemCode: "0", productId: null },
+      });
+      byKey.delete(row.legacyImportKey);
+      byKey.set(row.importKey, prior);
+    }
+  }
   const metadataConflicts = conflictingPoMetadata(rows);
   const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
   await prewarmCaches(
@@ -1154,13 +1194,13 @@ export async function importPOSheet(
   );
   await bulkEnsureProducts(
     ctx,
-    rows.map((r) => ({ code: r.itemCode, name: r.itemName })),
+    rows.filter(r => !r.legacyImportKey).map(r => ({ code: r.itemCode, name: r.itemName })),
     ctx.overwrite,
   );
   const entries: Array<BulkEntry<Prisma.PurchaseOrderCreateManyInput, Prisma.PurchaseOrderUpdateInput>> = [];
   for (const [rowIdx, r] of rows.entries()) {
     const supplierId = await resolveSupplierId(ctx, r.supplierName ?? r.companyName);
-    const productId = await resolveProductId(ctx, r.itemCode, r.itemName);
+    const productId = r.legacyImportKey ? null : await resolveProductId(ctx, r.itemCode, r.itemName);
     const data = {
       supplierId, supplierName: r.supplierName, companyName: r.companyName,
       assignedStaff: r.assignedStaff, poNumber: r.poNumber, poDate: r.poDate,
@@ -1178,7 +1218,7 @@ export async function importPOSheet(
     });
   }
   return bulkWrite(ctx, "po", rows.length, entries,
-    opsFor(userId, pharmacyImportDb().purchaseOrder));
+    opsFor(userId, orders));
 }
 
 export async function importInvoiceSheet(

@@ -1695,7 +1695,7 @@ function TeamView() {
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div>
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground">Team KPI</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Salesperson collection + AR + area sales ({periodKey})။</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Collections, receivables, and sales by area.</p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <PharmacyCompanyFilter filter={companyFilter} />

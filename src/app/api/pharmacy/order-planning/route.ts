@@ -11,14 +11,23 @@ export async function GET(req:NextRequest){
  if(!session)return NextResponse.json({message:"Unauthorized"},{status:401});
  const code=normalizeCode(req.nextUrl.searchParams.get("itemCode"));
  const company=pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company")??"");
- if(!code||code.length>200||!company.success)return NextResponse.json({message:"Invalid product or company"},{status:400});
+ if(!code||code==="0"||code.length>200||!company.success)return NextResponse.json({message:"Invalid product or company"},{status:400});
  const rows=await prisma.$queryRaw<Array<{poNumber:string;poDate:string|null;ordered:number|null;delivered:number|null;sourceStatus:string|null;deliverDate:string|null;arrivalDate:string|null;sourceFile:string|null;sourceSheet:string|null}>>(Prisma.sql`
  SELECT po_number AS "poNumber",to_char(po_date,'YYYY-MM-DD') AS "poDate",qty_ordered AS ordered,qty_delivered AS delivered,
    source_file_name AS "sourceFile",source_sheet AS "sourceSheet"
    ,source_status AS "sourceStatus",to_char(deliver_date,'YYYY-MM-DD') AS "deliverDate",to_char(arrival_date,'YYYY-MM-DD') AS "arrivalDate"
  FROM purchase_order o WHERE o.user_id=${session.user.id} AND o.deleted_at IS NULL
    AND (upper(regexp_replace(trim(o.item_code),'[[:space:]]','','g'))=${code}
-     OR o.product_id IN (SELECT p.id FROM pharma_product p WHERE p.user_id=${session.user.id} AND p.deleted_at IS NULL AND upper(regexp_replace(trim(p.item_code),'[[:space:]]','','g'))=${code}))
+     OR EXISTS (
+       SELECT 1 FROM pharma_product p
+       WHERE p.user_id=o.user_id AND p.deleted_at IS NULL AND p.item_code_normalized=${code}
+         AND (p.id=o.product_id OR (
+           o.item_code='0'
+           AND NULLIF(trim(o.item_name),'') IS NOT NULL
+           AND lower(trim(regexp_replace(o.item_name,'[[:space:]]+',' ','g')))
+             =lower(trim(regexp_replace(p.item_name,'[[:space:]]+',' ','g')))
+         ))
+     ))
    ${companyWhere(Prisma.sql`COALESCE(NULLIF(trim(o.company_name),''),o.supplier_name)`,company.data)}
  ORDER BY po_date DESC NULLS LAST,o.id LIMIT 51`);
  return NextResponse.json({rows:rows.slice(0,50),hasMore:rows.length>50,

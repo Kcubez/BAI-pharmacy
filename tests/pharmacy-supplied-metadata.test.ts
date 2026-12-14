@@ -25,5 +25,25 @@ it("retains purchase settlement dates and historical PO status/date evidence",()
  const orders=parsePOSheet(sheets.find(s=>s.sheetName==="Auguest PO")!,"fixture");
  const pending=orders.filter(r=>/pending|not delivered/i.test(r.sourceStatus??""));
  expect(pending).toHaveLength(102);expect(pending.every(r=>r.qtyDelivered==null&&r.arrivalDate==null)).toBe(true);
- expect(orders.filter(r=>r.arrivalDate)).toHaveLength(643);
+ // One identical zero-code PO line is repeated in the August workbook.
+ expect(orders.filter(r=>r.arrivalDate)).toHaveLength(642);
+});
+
+it("uses the normalized name for zero-code PO rows and retains distinct lines", () => {
+  const order = { "PO Number": "PO-1", "Item Code": 0, "Item Name": "Drug A", "Quantity Ordered": 10 };
+  const rows = parsePOSheet({
+    sheetName: "June PO",
+    titleHint: "",
+    rows: [
+      order,
+      { ...order, "Item Code": "0", "Item Name": "drug   a" },
+      { ...order, "Quantity Ordered": 20 },
+      { ...order, "Item Name": "Drug B" },
+      { ...order, "Item Code": 637, "Item Name": "Drug C" },
+    ],
+  }, "fixture");
+  expect(rows.map(row => row.qtyOrdered)).toEqual([10, 20, 10, 10]);
+  expect(rows[1].importKey).toBe(rows[0].importKey + ":line:2");
+  expect(rows[2].importKey).not.toBe(rows[0].importKey);
+  expect(rows[3].importKey).toBe("ph:po:fixture:PO-1:637");
 });
