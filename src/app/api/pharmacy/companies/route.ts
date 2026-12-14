@@ -8,7 +8,7 @@ import { cached } from "@/lib/upstash";
 export async function GET(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-  const { data } = await cached("pharmacy", session.user.id, "company-options-v4", 60, async () => {
+  const { data } = await cached("pharmacy", session.user.id, "company-options-v5", 60, async () => {
     const rows = await prisma.$queryRawTyped(pharmacyCompanies(session.user.id));
     const keys = [...new Set([...master.map(company => company.key), ...rows.map(row => companyKey(row.company ?? "unknown") || "unknown")])];
     return { companies: keys.map(value => ({ value, label: companyLabel(value), mapped: isMasterCompany(value) }))

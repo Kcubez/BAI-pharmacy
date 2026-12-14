@@ -40,7 +40,7 @@ export function usePharmacyCompany(scope: "default" | "sales" = "default") {
     window.history.replaceState(null, "", `${window.location.pathname}?${query}`);
   }, [storageKey, normalize]);
   const options = useQuery({
-    queryKey: [...pharmacyKeys.all, "companies-v4", session?.user.id],
+    queryKey: [...pharmacyKeys.all, "companies-v5", session?.user.id],
     queryFn: async ({ signal }) => {
       const res = await fetch("/api/pharmacy/companies", { signal, cache: "no-store" });
       if (!res.ok) throw new Error("Could not load companies");

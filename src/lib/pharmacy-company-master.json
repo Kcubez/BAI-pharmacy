@@ -17,5 +17,5 @@
   { "key": "roasis", "label": "Roasis", "aliases": ["Roasis"] },
   { "key": "zifam", "label": "Zifam", "aliases": ["Zifam", "NOVA"] },
   { "key": "zizawa", "label": "Zizawa", "aliases": ["Zizawa"] },
-  { "key": "abc", "label": "ABC", "aliases": ["ABC"] }
+  { "key": "abc", "label": "ABC", "aliases": ["ABC", "Incepta", "Incepta Pharma", "ABC Incepta", "ABC Incepta Pharma", "Sirius", "ABC Sirius", "Vega", "ABC Vega"] }
 ]
