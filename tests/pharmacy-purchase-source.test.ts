@@ -22,6 +22,22 @@ it("keeps the missing Alvor debt and separate Mega invoice dates",()=>{
  expect(rows.filter(r=>r.supplierName==="Zizawa"&&["13193","56008"].includes(r.invoiceNumber)).map(r=>r.invoiceNumber)).toEqual(["56008"]);
 });
 
+it("skips October dated invoice references in preview and reconciliation", () => {
+  const file = "data-files/new data files/October Purchase order and Invoice 2026.xlsx";
+  const sheets = readPharmacyWorkbook(readFileSync(file));
+  for (const name of ["31.10.26", "16.10.26"]) {
+    const sheet = sheets.find(item => item.sheetName === name)!;
+    expect(purchaseSheetRole(sheet)).toBe("supporting");
+    expect(detectPharmaSheetKind(sheet)).toBe("unknown");
+  }
+  const invoiceSheets = sheets.filter(sheet => detectPharmaSheetKind(sheet) === "invoice");
+  expect(invoiceSheets.map(sheet => sheet.sheetName)).toEqual(["Invoice"]);
+  const rows = parseInvoiceSheet(invoiceSheets[0], "owner");
+  expect(rows).toHaveLength(481);
+  expect(rows.every(row => row.supplierName && row.invoiceDate && Number.isFinite(row.netAmount ?? row.amount))).toBe(true);
+  expect(purchaseSourcePeriod(file, rows.map(row => row.invoiceDate))).toBe("2026-10");
+});
+
 it("does not duplicate a numbered invoice when a later source corrects its PO reference",()=>{
  const row={"Invoice Number":"12","Company Name":"Supplier","Invoice Date":46239,"Amount":100,"Purchase Order":"PO-old"};
  const sheet={sheetName:"Invoice",titleHint:"",rows:[row]};

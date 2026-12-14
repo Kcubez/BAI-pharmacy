@@ -2,13 +2,15 @@ import { ImportSourceError, snapshotPeriod } from "@/lib/pharmacy-source-policy"
 
 export type PurchaseSheetRole = "main" | "weekly" | "prepaid" | "payable_summary" | "supporting" | null;
 export function purchaseSheetRole(sheet: {sheetName:string;titleHint:string;rows:Array<Record<string,unknown>>}): PurchaseSheetRole {
-  if(sheet.sheetName.trim().toLowerCase()==="invoice") return "main";
+  const name = sheet.sheetName.trim().toLowerCase();
+  if(name==="invoice") return "main";
   const title=`${sheet.sheetName} ${sheet.titleHint}`.toLowerCase();
   if(/prepaid/.test(title)) return "prepaid";
   if(/purchase payable/.test(title)) return "payable_summary";
   if(/\bweek/.test(title)) return "weekly";
-  if(/unpaid invoice detail/.test(title) || sheet.sheetName.trim().toLowerCase()==="wt") return "supporting";
-  if(/^sheet\d+$/i.test(sheet.sheetName.trim()) && Object.keys(sheet.rows[0]??{}).some(key=>key.trim().toLowerCase()==="invoice number")) return "supporting";
+  if(/unpaid invoice detail/.test(title) || name==="wt") return "supporting";
+  if (/^(?:sheet\d+|\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4}))$/.test(name)
+    && Object.keys(sheet.rows[0] ?? {}).some(key => key.trim().toLowerCase() === "invoice number")) return "supporting";
   return null;
 }
 export function purchaseReferenceNote(role: PurchaseSheetRole): string | undefined {
