@@ -17,7 +17,7 @@ it("has no aliases assigned to conflicting companies", () => {
 it("applies Sales-specific aliases and shares confirmed ABC aliases across reports", async () => {
   const { companyKey, salesCompanyKey } = await import("@/lib/pharmacy-company");
   for (const [name, parent] of [
-    ["GLANMARK", "glanmark"], ["Glamour", "nnmm"], ["Hetero", "nnmm"], ["Himalaya", "nnmm"], ["Emcure", "nnmm"],
+    ["GLANMARK", "nnmm"], ["Glenmark", "nnmm"], ["Glamour", "nnmm"], ["Hetero", "nnmm"], ["Himalaya", "nnmm"], ["Emcure", "kcl"],
     ["Incepta Pharma", "abc"], ["Sirius", "abc"], ["Vega", "abc"], ["ABC Incepta", "abc"],
     ["ABC Sirius", "abc"], ["ABC Vega", "abc"], ["NOVA", "zifam"],
   ]) expect(salesCompanyKey(name)).toBe(parent);

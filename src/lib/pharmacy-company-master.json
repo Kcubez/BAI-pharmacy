@@ -1,6 +1,5 @@
 [
-  { "key": "nnmm", "label": "Ni Ni Myo Myo", "aliases": ["Ni Ni Myo Myo", "NNMM", "Hetero", "Himalaya", "IPCA"] },
-  { "key": "glanmark", "label": "Glanmark", "aliases": ["Glanmark"] },
+  { "key": "nnmm", "label": "Ni Ni Myo Myo", "aliases": ["Ni Ni Myo Myo", "NNMM", "Hetero", "Himalaya", "IPCA", "Glanmark", "Glenmark"] },
   { "key": "alvor", "label": "Alvor", "aliases": ["Alvor", "Alvor Healthcare"] },
   { "key": "ashro", "label": "Ashro", "aliases": ["Ashro"] },
   { "key": "biosys", "label": "Biosys", "aliases": ["Biosys"] },

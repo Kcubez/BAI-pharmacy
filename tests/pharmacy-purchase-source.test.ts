@@ -38,6 +38,17 @@ it("skips October dated invoice references in preview and reconciliation", () =>
   expect(purchaseSourcePeriod(file, rows.map(row => row.invoiceDate))).toBe("2026-10");
 });
 
+it("excludes the November Invoice total row from purchase reconciliation", () => {
+  const file = "data-files/new data files/November Purchase Order and Invoice2026(new).xlsx";
+  const invoices = readPharmacyWorkbook(readFileSync(file)).filter(sheet => detectPharmaSheetKind(sheet) === "invoice");
+  expect(invoices.map(sheet => sheet.sheetName)).toEqual(["Invoice"]);
+  const rows = parseInvoiceSheet(invoices[0], "owner");
+  expect(rows).toHaveLength(433);
+  expect(rows.filter(row => row.invoiceNumber === "Not supplied")).toHaveLength(6);
+  expect(rows.filter(row => !row.supplierName || !row.invoiceDate || !Number.isFinite(row.netAmount ?? row.amount ?? NaN))).toEqual([]);
+  expect(purchaseSourcePeriod(file, rows.map(row => row.invoiceDate))).toBe("2026-11");
+});
+
 it("does not duplicate a numbered invoice when a later source corrects its PO reference",()=>{
  const row={"Invoice Number":"12","Company Name":"Supplier","Invoice Date":46239,"Amount":100,"Purchase Order":"PO-old"};
  const sheet={sheetName:"Invoice",titleHint:"",rows:[row]};

@@ -534,7 +534,9 @@ export function parseInvoiceSheet(sheet: SheetRef, userId: string): ParsedInvoic
     const suppliedInvoice = String(get("invoice number") ?? "").trim();
     const invoiceDate = parseExcelDate(get("invoice date"));
     const gross = toNumber(get("amount"));
-    const poNumber = get("purchase order") ? String(get("purchase order")).trim() : null;
+    const purchaseOrder = String(get("purchase order") ?? "").trim();
+    if (/^(?:grand\s+)?total$/i.test(purchaseOrder) && !get("company name") && !invoiceDate) return [];
+    const poNumber = purchaseOrder || null;
     if (!suppliedInvoice && !get("company name") && !invoiceDate) return [];
     if (!suppliedInvoice && (!invoiceDate || gross == null)) return [];
     const invoiceNumber = suppliedInvoice || "Not supplied";

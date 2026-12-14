@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   if (!paging.success) return NextResponse.json({ message: paging.error.issues[0]?.message ?? "Invalid paging" }, { status: 400 });
 
   const topN = paging.data.limit;
-  const cacheKey = `sales-v6:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `sales-v7:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const rows = await prisma.$queryRawTyped(pharmacySalesAnalysis(session.user.id, start, end, topN, company, salesCustomerAliases(session.user.id)));
 
