@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const mocks = vi.hoisted(() => ({ session: vi.fn(), raw: vi.fn(), target: vi.fn(), cached: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), raw: vi.fn(), queryRaw: vi.fn(), target: vi.fn(), cached: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
-vi.mock("@/lib/prisma", () => ({ prisma: { $queryRawTyped: mocks.raw, periodTarget: { findFirst: mocks.target }, receivable: { groupBy: async () => [] } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { $queryRawTyped: mocks.raw, $queryRaw: mocks.queryRaw, periodTarget: { findFirst: mocks.target }, receivable: { groupBy: async () => [] } } }));
 vi.mock("@/lib/upstash", () => ({ cached: mocks.cached }));
 vi.mock("@/generated/prisma/sql", () => Object.fromEntries([
   "pharmacyCompanies", "pharmacyCompanySales", "pharmacySalesAnalysis", "pharmacyOverviewTotals", "pharmacyOpenArSummary", "pharmacyOpenApSummary", "pharmacyMonthlyCollections", "pharmacyMonthlyPurchases", "pharmacyMonthlySales",
@@ -17,6 +17,7 @@ beforeEach(() => {
   mocks.session.mockResolvedValue({ user: { id: "owner" } });
   mocks.cached.mockImplementation(async (_scope, _user, _key, _ttl, work) => ({ data: await work(), hit: false }));
   mocks.target.mockResolvedValue({ targetSalesAmount: 1000 });
+  mocks.queryRaw.mockResolvedValue([]);
   mocks.raw.mockImplementation(async ({ kind }) => {
     if (kind === "pharmacyCompanies") return [{ company: "other" }, { company: "unknown" }, { company: "zifam" }];
     if (kind === "pharmacyCompanySales") return [{ company: "zifam", total: 175 }];
@@ -56,10 +57,24 @@ it("preserves workspace targets for All Companies and separates cache keys", asy
   expect(mocks.cached.mock.calls[0][2]).not.toBe(mocks.cached.mock.calls[1][2]);
 });
 it("filters sales server-side and returns the grouped company label", async () => {
+  mocks.queryRaw.mockResolvedValueOnce([{ company: "zifam", amount: 25, count: BigInt(2) }]);
   const result = await (await sales(req("sales-analysis?company=ZIFAM-ERA&limit=10"))).json();
   expect(result.company).toBe("zifam");
-  expect(result.byCompany[0].key).toBe("Zifam");
+  expect(result.totals).toMatchObject({ amount: 175, returnAmount: 25, returnCount: 2, netAmount: 150 });
+  expect(result.byCompany[0]).toMatchObject({ key: "Zifam", amount: 175, returnAmount: 25, netAmount: 150 });
   expect(mocks.raw.mock.calls[0][0].args.slice(-2)).toEqual(["zifam", "{}"]);
+});
+
+it("selects return snapshots by complete reporting month", async () => {
+  await sales(req("sales-analysis?period=month&year=2026&month=10&company=Zifam"));
+  const [query] = mocks.queryRaw.mock.calls[0];
+  expect(query.text).toContain("FROM receivable_snapshot");
+  expect(query.text).toContain("snapshot.rows->'returns'");
+  expect(query.text).toContain("INTERVAL '1 month'");
+  expect(query.text).not.toContain("return_date");
+  expect(query.values).toEqual(expect.arrayContaining([
+    "owner", "zifam", new Date("2026-10-01"), new Date("2026-11-01"),
+  ]));
 });
 it.each([overview, sales])("rejects an invalid company before running aggregates", async handler => {
   expect((await handler(req(`overview?company=${"x".repeat(201)}`))).status).toBe(400);

@@ -79,8 +79,8 @@ export interface PharmacyOverview {
 export interface KeyAmount { key: string; amount: number; lines?: number; qty?: number }
 
 export interface PharmacySales {
-  totals: { amount: number; qty: number; lines: number };
-  byCompany: Array<KeyAmount & { qty: number }>;
+  totals: { amount: number; returnAmount: number; returnCount: number; netAmount: number; qty: number; lines: number };
+  byCompany: Array<KeyAmount & { returnAmount: number; netAmount: number; qty: number }>;
   byProduct: Array<{ key: string; name: string; amount: number; qty: number; foc: number; ret: number }>;
   byCustomer: Array<KeyAmount & { sourceNames?: string[] }>;
   byChannel: KeyAmount[];

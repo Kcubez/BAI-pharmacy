@@ -4,6 +4,8 @@ import {expect,it,vi} from "vitest";
 vi.mock("@/lib/pharmacy-import-audit",()=>({pharmacyImportDb:()=>{throw Error("No DB in parser test");}}));
 import {detectPharmaSheetKind,parseMonthlyArSnapshot,parseReceivableSheet,readPharmacyWorkbook} from "@/lib/pharmacy-import";
 import {singleSalesMonth,snapshotPeriod,salesCoverage} from "@/lib/pharmacy-source-policy";
+import { arSnapshotReturnRows } from "@/lib/pharmacy-ar-snapshot";
+import * as XLSX from "xlsx";
 
 it("uses source years, not the current year, and rejects ambiguous periods",()=>{
  expect(snapshotPeriod("August","receivable.xlsx",[new Date("2026-07-01")])).toBe("2026-08");
@@ -51,6 +53,24 @@ it("resolves abbreviated month tabs without treating report names as abbreviatio
 });
 
 const newReceivables = "data-files/new data files/Sep Oct Nov Receivable 2026.xlsx";
+it.skipIf(!existsSync(newReceivables))("reconciles monthly snapshot returns to the three Excel Report totals", () => {
+  const file = readFileSync(newReceivables);
+  const workbook = XLSX.read(file);
+  const sheets = readPharmacyWorkbook(file);
+  for (const [month, report, expected] of [
+    ["Sep", "Sep Report", 3852010],
+    ["Oct", "Oct Report", 8886190.55],
+    ["Nov", "NovReport", 4482652.7],
+  ] as const) {
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[report], { header: 1 });
+    const total = rows.find(row => row[0] === "Total");
+    expect(Number(String(total?.[3]).replaceAll(",", "").trim())).toBeCloseTo(expected, 2);
+    const source = sheets.find(sheet => sheet.sheetName === month)!;
+    const returns = arSnapshotReturnRows(parseReceivableSheet(source, "audit"));
+    expect(returns.reduce((sum, row) => sum + row.return_amount, 0)).toBeCloseTo(expected, 2);
+  }
+});
+
 it.skipIf(!existsSync(newReceivables))("reconciles the three abbreviated month tabs to the client summaries", () => {
   const file = "Sep Oct Nov Receivable 2026.xlsx";
   const sheets = readPharmacyWorkbook(readFileSync(newReceivables)).filter(sheet => detectPharmaSheetKind(sheet) === "receivable");

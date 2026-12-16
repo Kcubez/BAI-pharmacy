@@ -36,3 +36,9 @@ export function arSnapshotRows(rows: SnapshotReceivable[], period: string, fileN
     }];
   });
 }
+
+export function arSnapshotReturnRows(rows: Pick<SnapshotReceivable, "companyName" | "returnAmount">[]) {
+  return rows.flatMap(({ companyName, returnAmount }) =>
+    returnAmount != null && returnAmount !== 0 ? [{ company_name: companyName, return_amount: returnAmount }] : [],
+  );
+}

@@ -121,7 +121,8 @@ export function arQueries(userId:string,input:ArParams,exportAll=false,snapshotR
 export async function readArReport(userId:string,input:ArParams,exportAll=false) {
  const period = input.period === "overall" ? arSnapshotPeriod(input.asOf) : null;
  const [snapshot] = period ? await prisma.$queryRaw<Array<{ sourceFile: string; sheetName: string; rows: unknown[] }>>(Prisma.sql`
-   SELECT source_file AS "sourceFile", sheet_name AS "sheetName", rows
+   SELECT source_file AS "sourceFile", sheet_name AS "sheetName",
+     CASE WHEN jsonb_typeof(rows) = 'array' THEN rows ELSE rows->'balances' END AS rows
    FROM receivable_snapshot
    WHERE user_id=${userId} AND period=${period}
      AND EXISTS (SELECT 1 FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL)

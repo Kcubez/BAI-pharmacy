@@ -625,9 +625,9 @@ function SalesView() {
       {d && (
         <>
           <FadeIn className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-            <FinanceKpiCard label="Sales Amount" value={mmk(d.totals.amount)} unit="MMK" detail={`${mmk(d.totals.lines)} transactions`} status={`${d.byChannel.length} channels`} icon={TrendingUp} accentClass="border-l-sky-500" />
+            <FinanceKpiCard label="Sales Amount" value={mmk(d.totals.amount)} unit="MMK" detail={d.totals.returnCount > 0 ? `Net ${mmk(d.totals.netAmount)} MMK · ${mmk(d.totals.lines)} lines` : `${mmk(d.totals.lines)} transactions`} status={`${d.byChannel.length} channels`} icon={TrendingUp} accentClass="border-l-sky-500" />
+            <FinanceKpiCard label="Return Amount" value={mmk(d.totals.returnAmount)} unit="MMK" detail="AR snapshots for complete months in this range" status={d.totals.returnCount > 0 ? `${mmk(d.totals.returnCount)} return lines` : "No return lines"} icon={RotateCcw} accentClass="border-l-rose-500" />
             <FinanceKpiCard label="Qty Sold" value={mmk(d.totals.qty)} unit="units" detail={`${mmk(d.totals.lines)} lines`} status="Tracked" icon={Package} accentClass="border-l-emerald-500" />
-            <FinanceKpiCard label="Transactions" value={mmk(d.totals.lines)} unit="lines" detail={d.byCustomer.length > 0 ? `Top customer ${mmk(d.byCustomer[0].amount)}` : "No customers"} status="Tracked" icon={Users} accentClass="border-l-violet-500" />
             <FinanceKpiCard label="Channels" value={String(d.byChannel.length)} unit={d.byChannel.map((c) => c.key).join(" · ")} detail={d.byChannel.map((c) => `${c.key} ${mmk(c.amount)}`).join(" · ")} status="Active" icon={Truck} accentClass="border-l-amber-500" />
           </FadeIn>
           <PharmacyWorkspaceSources key={`${companyFilter.company}:${periodKey}`} metric="sales" period={periodKey} company={companyFilter.company} expectedAmount={d.totals.amount} note="Source files for sales amount, quantities, transactions, channels and rankings in this company/date selection." />
@@ -648,13 +648,17 @@ function SalesView() {
               </div>
               <div className="max-h-96 overflow-auto flex-1">
                 <Table>
-                  <TableHeader><TableRow className="uppercase text-[10px] font-extrabold tracking-wider"><TableHead>Company</TableHead><TableHead className="text-right">Amount (MMK)</TableHead><TableHead className="text-right">Qty</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow className="uppercase text-[10px] font-extrabold tracking-wider"><TableHead>Company</TableHead><TableHead className="text-right">Sales (MMK)</TableHead><TableHead className="text-right">Return (MMK)</TableHead><TableHead className="text-right">Net (MMK)</TableHead><TableHead className="text-right">Qty</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {d.byCompany.map((r) => (
                       <TableRow key={r.key} className="hover:bg-muted/30 transition">
                         <TableCell className="font-bold">{r.key}</TableCell>
-                        <TableCell className="text-right font-extrabold text-sky-600 dark:text-sky-400">{mmk(r.amount)}</TableCell>
-                        <TableCell className="text-right text-muted-foreground font-bold">{mmk(r.qty)}</TableCell>
+                        <TableCell className="text-right font-extrabold tabular-nums text-sky-600 dark:text-sky-400">{mmk(r.amount)}</TableCell>
+                        <TableCell className="text-right font-bold tabular-nums">
+                          {r.returnAmount !== 0 ? <span className="text-rose-600 dark:text-rose-400">{mmk(-r.returnAmount)}</span> : <span className="text-muted-foreground">0</span>}
+                        </TableCell>
+                        <TableCell className="text-right font-bold tabular-nums text-foreground">{mmk(r.netAmount)}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground font-bold">{mmk(r.qty)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

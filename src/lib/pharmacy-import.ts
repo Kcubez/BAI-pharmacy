@@ -1,4 +1,4 @@
-import { arSnapshotRows } from "@/lib/pharmacy-ar-snapshot";
+import { arSnapshotReturnRows, arSnapshotRows } from "@/lib/pharmacy-ar-snapshot";
 import { purchaseSheetRole, purchaseSourcePeriod } from "@/lib/pharmacy-purchase-source";
 import { ImportSourceError, snapshotPeriod, salesCoverage } from "@/lib/pharmacy-source-policy";
 import { companyEvidenceFromSheets, confirmedProductCompany, createCompanyMatcher, isStockArtifact } from "@/lib/pharmacy-product-company";
@@ -1781,7 +1781,10 @@ async function importPharmacyWorkbookContents(
       const snapshot = {
         sourceFile: sourceFileName,
         sheetName: version.sheet.sheetName,
-        rows: parseMonthlyArSnapshot(version.sheet, userId, version.period, sourceFileName),
+        rows: {
+          balances: parseMonthlyArSnapshot(version.sheet, userId, version.period, sourceFileName),
+          returns: arSnapshotReturnRows(version.rows),
+        },
       };
       await pharmacyImportDb().receivableSnapshot.upsert({
         where: { userId_period: { userId, period: version.period } },
