@@ -365,13 +365,15 @@ export function usePharmacyImport() {
       const body = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(body.message ?? "Import failed");
       return body as {
-        fileName: string; batchId?: string; created: number; updated: number;
+        fileName: string; batchId?: string; created: number; updated: number; snapshotPeriods?: string[];
         sheets: Array<{ kind: string; sheetName: string; total: number; created: number; updated: number; skipped: number; errors: Array<{ row: number; reason: string }> }>;
       };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: pharmacyKeys.all });
-      toast.success(`${data.fileName}: +${data.created} new, ${data.updated} updated`);
+      toast.success(data.snapshotPeriods?.length
+        ? `Historical AR snapshots saved for ${data.snapshotPeriods.join(", ")}`
+        : `${data.fileName}: +${data.created} new, ${data.updated} updated`);
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Import failed");

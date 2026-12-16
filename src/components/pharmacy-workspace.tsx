@@ -1335,6 +1335,8 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
   const [kindOption, setKindOption] = useState("auto");
   const [overwrite, setOverwrite] = useState(false);
   const [replaceSnapshot, setReplaceSnapshot] = useState(false);
+  const [backfillSnapshot, setBackfillSnapshot] = useState(false);
+  const backfillAR = kindOption === "receivable" && backfillSnapshot;
   const [elapsed, setElapsed] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PharmaPreview | null>(null);
@@ -1354,6 +1356,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
 
   async function runPreview(nextFile: File) {
     setReplaceSnapshot(false);
+    setBackfillSnapshot(false);
     setFile(nextFile);
     setPreview(null);
     setPreviewError(null);
@@ -1383,7 +1386,8 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
     const form = new FormData();
     form.set("file", file);
     if (kindOption !== "auto") form.set("onlyKind", kindOption);
-    if (overwrite) form.set("overwrite", "true");
+    if (overwrite && !backfillAR) form.set("overwrite", "true");
+    if (backfillAR) form.set("backfillReceivables", "true");
     if (replaceSnapshot && kindOption === "invoice") form.set("reconcilePurchases", "true");
     if (replaceSnapshot && kindOption === "receivable") form.set("replaceReceivables", "true");
     if (replaceSnapshot && kindOption.startsWith("sales_")) form.set("replaceSales", "true");
@@ -1409,7 +1413,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
 
   const selectedPreview = (preview?.sheets ?? []).filter(sheet=>
     (kindOption === "auto" || sheet.kind === kindOption) && sheet.kind !== "unknown"
-    && (kindOption !== "receivable" || sheet.sheetName === preview?.receivableSnapshot?.sheetName));
+    && (kindOption !== "receivable" || backfillAR || sheet.sheetName === preview?.receivableSnapshot?.sheetName));
   const previewRows = selectedPreview.reduce((sum,sheet)=>sum+sheet.rows,0);
 
   return (
@@ -1437,7 +1441,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">Type:</span>
-            <Select value={kindOption} onValueChange={(v) => { setKindOption(v ?? "auto"); setReplaceSnapshot(false); }}>
+            <Select value={kindOption} onValueChange={(v) => { setKindOption(v ?? "auto"); setReplaceSnapshot(false); setBackfillSnapshot(false); }}>
               <SelectTrigger className="w-64">
                 <span className="truncate">{kindOption === "auto" ? "✨ Auto-detect (all sheets)" : PHARMA_KIND_HINTS.find((h) => h.kind === kindOption)?.label ?? kindOption}</span>
               </SelectTrigger>
@@ -1457,13 +1461,27 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
           )}
           {(kindOption === "invoice" || kindOption === "receivable" || kindOption.startsWith("sales_")) && (
             <label className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm">
-              <input type="checkbox" checked={replaceSnapshot} disabled={mutation.isPending} onChange={event=>setReplaceSnapshot(event.target.checked)} className="mt-1" />
+              <input type="checkbox" checked={replaceSnapshot} disabled={mutation.isPending} onChange={event => {
+                setReplaceSnapshot(event.target.checked);
+                if (event.target.checked) setBackfillSnapshot(false);
+              }} className="mt-1" />
               <span><span className="font-medium">{kindOption === "invoice" ? "Reconcile purchase source" : kindOption === "receivable" ? "Replace complete AR snapshot" : "Replace selected sales period"}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">{kindOption === "invoice"
                   ? "Use the main Invoice sheet. Archive existing invoices from this source month and restore authoritative rows. Weekly, prepaid and payable summaries remain references. Newer monthly versions take priority over older files; other source months are preserved."
                   : kindOption === "receivable"
                   ? "Use the latest month-named sheet in this file. Replace all current receivables with that complete list, restore matching deleted records, and archive rows absent from the new snapshot. Missing invoice numbers remain marked Not supplied."
                   : "Replace this sales channel within the dates shown in preview. Restore matching deleted rows and archive omitted rows. Other source periods and channels stay unchanged."} Changes are recorded in Import history.</span>
+              </span>
+            </label>
+          )}
+          {kindOption === "receivable" && (
+            <label className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm">
+              <input type="checkbox" checked={backfillSnapshot} disabled={mutation.isPending} onChange={event => {
+                setBackfillSnapshot(event.target.checked);
+                if (event.target.checked) setReplaceSnapshot(false);
+              }} className="mt-1" />
+              <span><span className="font-medium">Backfill historical AR snapshots</span>
+                <span className="mt-1 block text-xs text-muted-foreground">Save the workbook’s earlier months for month-end AR and Sales Analysis returns. The current receivables are preserved.</span>
               </span>
             </label>
           )}
@@ -1551,7 +1569,9 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
         <Card>
           <CardHeader>
             {preview.purchaseSource && (kindOption === "auto" || kindOption === "invoice") && <p className="text-sm text-muted-foreground">Purchase source — choose Purchase Invoice and confirm reconciliation: <strong>{preview.purchaseSource.period}</strong> · {preview.purchaseSource.rows} main Invoice records · {preview.purchaseSource.missingInvoiceCount} invoice numbers not supplied. Reference sheets are skipped.</p>}
-            {preview.receivableSnapshot && <p className="text-sm text-muted-foreground">AR snapshot — choose Receivable and confirm replacement: <strong>{preview.receivableSnapshot.sheetName} {preview.receivableSnapshot.period}</strong> · {preview.receivableSnapshot.rows.toLocaleString()} records · {preview.receivableSnapshot.missingInvoiceCount} invoice numbers not supplied. Each month is saved for month-end reporting. The latest sheet updates the active receivables.</p>}
+            {preview.receivableSnapshot && (backfillAR
+              ? <p className="text-sm text-muted-foreground">Historical AR snapshots to save: <strong>{selectedPreview.map(sheet => sheet.sheetName).join(", ")}</strong>.</p>
+              : <p className="text-sm text-muted-foreground">AR snapshot — choose Receivable and confirm replacement: <strong>{preview.receivableSnapshot.sheetName} {preview.receivableSnapshot.period}</strong> · {preview.receivableSnapshot.rows.toLocaleString()} records · {preview.receivableSnapshot.missingInvoiceCount} invoice numbers not supplied. Each month is saved for month-end reporting. The latest sheet updates the active receivables.</p>)}
             {(preview.salesCoverage ?? []).filter(range=>kindOption==="auto"||range.kind===kindOption).map(range=><p key={range.sheetName} className="text-sm text-muted-foreground">{range.sheetName}: <strong>{range.from} to {range.to}</strong></p>)}
             {(preview.sourceWarnings ?? []).map(warning=><p key={warning} className="text-sm text-destructive">{warning}</p>)}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1571,14 +1591,14 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
                 <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <input
                     type="checkbox"
-                    checked={overwrite}
+                    checked={overwrite && !backfillAR}
                     onChange={(e) => setOverwrite(e.target.checked)}
-                    disabled={mutation.isPending}
+                    disabled={mutation.isPending || backfillAR}
                     className="h-3.5 w-3.5 accent-sky-600"
                   />
                   Overwrite existing
                 </label>
-                <Button size="sm" onClick={handleConfirm} disabled={mutation.isPending || (["invoice","receivable"].includes(kindOption) && !replaceSnapshot) || (kindOption === "auto" && Boolean(preview.receivableSnapshot || preview.purchaseSource))}>
+                <Button size="sm" onClick={handleConfirm} disabled={mutation.isPending || (["invoice","receivable"].includes(kindOption) && !replaceSnapshot && !backfillAR) || (kindOption === "auto" && Boolean(preview.receivableSnapshot || preview.purchaseSource))}>
                   {mutation.isPending ? (
                     <>
                       <Spinner data-icon="inline-start" />
@@ -1632,7 +1652,9 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
             <div className="flex items-center gap-2 text-emerald-600">
               <CheckCircle2 className="h-6 w-6" />
               <span className="text-lg font-semibold">
-                {result.fileName} — +{result.created} new, {result.updated} updated
+                {result.fileName} — {result.snapshotPeriods?.length
+                  ? `Historical AR snapshots saved for ${result.snapshotPeriods.join(", ")}`
+                  : `+${result.created} new, ${result.updated} updated`}
               </span>
             </div>
           </CardHeader>
@@ -1667,7 +1689,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
               </Button>
               <Button size="sm" variant="outline" onClick={onHistory}>View import history</Button>
             </div>
-            {result.created === 0 && result.updated === 0 && (
+            {!result.snapshotPeriods?.length && result.created === 0 && result.updated === 0 && (
               <p className="text-xs text-muted-foreground">
                 Nothing new — ဒီဖိုင်သွင်းပြီးသား (importKey dedup)။ ပြင်ထားတဲ့ data ပြန်သွင်းချင်ရင် file ပြန်တင် → preview → Overwrite existing ✓ → Confirm။
               </p>

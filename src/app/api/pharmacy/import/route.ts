@@ -37,13 +37,14 @@ export async function POST(req: NextRequest) {
     overwrite: formData.get("overwrite") ?? undefined,
     onlyKind: formData.get("onlyKind") ?? undefined,
     replaceReceivables: formData.get("replaceReceivables"),
+    backfillReceivables: formData.get("backfillReceivables"),
     replaceSales: formData.get("replaceSales"),
     reconcilePurchases: formData.get("reconcilePurchases"),
   });
   if (!parsed.success) {
     return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "Invalid import options" }, { status: 400 });
   }
-  const { stockYear, stockMonth, overwrite, onlyKind, replaceReceivables, replaceSales, reconcilePurchases } = parsed.data;
+  const { stockYear, stockMonth, overwrite, onlyKind, replaceReceivables, backfillReceivables, replaceSales, reconcilePurchases } = parsed.data;
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const rl = await checkRateLimit("import", session.user.id);
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest) {
       overwrite,
       onlyKind,
       replaceReceivables,
+      backfillReceivables,
       replaceSales,
       reconcilePurchases,
       asOf: new Date(),
@@ -68,7 +70,8 @@ export async function POST(req: NextRequest) {
     // Fresh data: bust the API cache and notify live dashboards.
     await bumpCacheVersion("pharmacy", session.user.id);
     await publishEvent(session.user.id, "pharmacy");
-    return NextResponse.json({ fileName: file.name, batchId, created, updated, sheets: summaries });
+    const snapshotPeriods = summaries.flatMap(sheet => sheet.snapshotPeriod ? [sheet.snapshotPeriod] : []).sort();
+    return NextResponse.json({ fileName: file.name, batchId, created, updated, sheets: summaries, snapshotPeriods });
   } catch (e) {
     return NextResponse.json(
       { message: `Import failed: ${(e as Error).message}` },

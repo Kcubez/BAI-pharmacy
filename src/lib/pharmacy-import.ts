@@ -1045,6 +1045,7 @@ const MAX_IMPORT_ERRORS = 50;
 export interface ImportSummary {
   kind: PharmaSheetKind;
   sheetName: string;
+  snapshotPeriod?: string;
   total: number;
   created: number;
   updated: number;
@@ -1745,7 +1746,7 @@ async function importPharmacyWorkbookContents(
   userId: string,
   fileBuffer: Buffer,
   sourceFileName: string,
-  opts?: { stockYear?: number; stockMonth?: number; asOf?: Date; overwrite?: boolean; onlyKind?: PharmaSheetKind; replaceReceivables?: boolean; replaceSales?: boolean; reconcilePurchases?: boolean },
+  opts?: PharmacyWorkbookOptions,
 ): Promise<ImportSummary[]> {
   const overwrite = opts?.overwrite ?? false;
   const sheets = readPharmacyWorkbook(fileBuffer);
@@ -1753,6 +1754,9 @@ async function importPharmacyWorkbookContents(
   const selected = sheets.filter(sheet => !opts?.onlyKind || detectPharmaSheetKind(sheet) === opts.onlyKind);
   if (!selected.some(sheet => detectPharmaSheetKind(sheet) !== "unknown")) throw new ImportSourceError("No sheets match the selected import type.");
   if(opts?.replaceReceivables && (opts.onlyKind !== "receivable" || opts.replaceSales)) throw new ImportSourceError("AR replacement requires Receivable only and cannot be combined with sales replacement.");
+  if (opts?.backfillReceivables && (opts.onlyKind !== "receivable" || opts.replaceReceivables || opts.replaceSales || opts.reconcilePurchases || opts.overwrite)) {
+    throw new ImportSourceError("Historical AR backfill requires Receivable only. Select historical backfill by itself.");
+  }
   const purchaseSheets=selected.filter(sheet=>detectPharmaSheetKind(sheet)==="invoice");
   if(purchaseSheets.length && (!opts?.reconcilePurchases || opts.onlyKind!=="invoice")) throw new ImportSourceError("Select Purchase Invoice and confirm Reconcile purchase source. Weekly/prepaid summaries are references, not additional invoices.");
   if(opts?.reconcilePurchases && (opts.onlyKind!=="invoice" || opts.replaceSales || opts.replaceReceivables)) throw new ImportSourceError("Purchase reconciliation requires Purchase Invoice only.");
@@ -1770,13 +1774,21 @@ async function importPharmacyWorkbookContents(
   const arSheets = selected.filter(sheet => detectPharmaSheetKind(sheet) === "receivable");
   let chosenAr: SheetRef | undefined;
   if (arSheets.length) {
-    if (!opts?.replaceReceivables || opts.onlyKind !== "receivable") throw new ImportSourceError("Select Receivable and confirm Replace complete AR snapshot. Monthly snapshot versions must not be merged.");
+    if ((!opts?.replaceReceivables && !opts?.backfillReceivables) || opts.onlyKind !== "receivable") {
+      throw new ImportSourceError("Select Receivable and choose an AR snapshot import option.");
+    }
     const versions = arSheets.map(sheet => ({sheet, rows: parseReceivableSheet(sheet,userId)})).map(item => ({...item,period:snapshotPeriod(item.sheet.sheetName,sourceFileName,item.rows.map(row=>row.invoiceDate))})).sort((a,b)=>b.period.localeCompare(a.period));
     if (new Set(versions.map(version => version.period)).size !== versions.length) throw new ImportSourceError("Multiple AR sheets have the same snapshot month. Supply one authoritative version.");
     const latest = versions[0];
     if (versions.some(version => !version.rows.length || version.rows.some(row => !row.companyName || !row.customerName || !row.invoiceDate || !Number.isFinite(row.netAmount ?? row.amount ?? NaN)))) throw new ImportSourceError("AR snapshot has incomplete company, customer, date or balance fields. No records were replaced.");
     const current = await pharmacyImportDb().receivable.findMany({where:{userId,deletedAt:null},select:{sourceSheet:true,sourceFileName:true,invoiceDate:true}});
-    for(const row of current) if(snapshotPeriod(row.sourceSheet??"",row.sourceFileName??"",[row.invoiceDate])>latest.period) throw new ImportSourceError("An AR snapshot newer than this file is already active. Older versions cannot replace it.");
+    const activePeriods = current.map(row => snapshotPeriod(row.sourceSheet ?? "", row.sourceFileName ?? "", [row.invoiceDate]));
+    if (opts.backfillReceivables && activePeriods.some(period => period <= latest.period)) {
+      throw new ImportSourceError("Historical AR backfill requires every uploaded month to precede the active AR snapshot.");
+    }
+    if (!opts.backfillReceivables && activePeriods.some(period => period > latest.period)) {
+      throw new ImportSourceError("An AR snapshot newer than this file is already active. Older versions cannot replace it.");
+    }
     for (const version of versions) {
       const snapshot = {
         sourceFile: sourceFileName,
@@ -1791,6 +1803,13 @@ async function importPharmacyWorkbookContents(
         create: { userId, period: version.period, ...snapshot },
         update: snapshot,
       });
+    }
+    if (opts.backfillReceivables) {
+      return versions.map(({ sheet, period, rows }) => ({
+        ...emptySummary("receivable", sheet.sheetName, rows.length),
+        skipped: 0,
+        snapshotPeriod: period,
+      }));
     }
     chosenAr = latest.sheet;
   }
@@ -1915,7 +1934,7 @@ async function importPharmacyWorkbookContents(
 
 export type PharmacyWorkbookOptions = {
   stockYear?: number; stockMonth?: number; asOf?: Date; overwrite?: boolean; onlyKind?: PharmaSheetKind;
-  replaceReceivables?: boolean; replaceSales?: boolean; reconcilePurchases?: boolean;
+  replaceReceivables?: boolean; backfillReceivables?: boolean; replaceSales?: boolean; reconcilePurchases?: boolean;
   source?: "dashboard" | "telegram"; uploadedByName?: string;
 };
 
