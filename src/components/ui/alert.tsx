@@ -4,7 +4,7 @@ import type * as React from "react"
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
-  "relative grid w-full grid-cols-[auto_1fr] items-start gap-x-3 rounded-xl border px-4 py-3 text-sm shadow-[0_1px_2px_rgb(15_23_42/0.04)] [&>svg]:mt-0.5 [&>svg]:size-4",
+  "relative grid w-full grid-cols-[0_1fr] has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] items-start gap-y-0.5 has-[>svg]:gap-x-3 rounded-xl border px-4 py-3 text-sm shadow-[0_1px_2px_rgb(15_23_42/0.04)] [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0 [&>*:not(svg)]:col-start-2",
   {
     variants: {
       variant: {

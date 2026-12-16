@@ -1166,7 +1166,7 @@ function PayablesView() {
         </div>
       </div>
       {d?.asOf && <p className="text-xs text-muted-foreground">As of {d.asOf} · Reporting dates filter invoice dates. Due soon runs through seven days after the selected date. Dates are UTC.</p>}
-      {d?.historical && <Alert>
+      {d?.historical && <Alert variant="warning">
         <AlertTriangle className="size-4" />
         <AlertTitle>Historical balances use imported invoice amounts and settlement dates</AlertTitle>
         <AlertDescription>
