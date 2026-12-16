@@ -35,6 +35,6 @@ export async function GET(req: NextRequest) {
       async () => timing.measure("db_page", async () => (await prisma.$queryRaw<Array<{ total: number; rows: unknown[] }>>(query.selected))[0])),
   ]);
   return NextResponse.json({ asOf: new Date(Math.min(now.getTime(), end.getTime() - 1)).toISOString().slice(0,10), totals: summary.data, page, limit, total: result.data.total,
-    stockout: [], belowMin: [], overstock: [], slowMoving: [], reorder: [], expiring: [],
+    stockout: [], fastMoving: [], belowMin: [], overstock: [], slowMoving: [], reorder: [], expiring: [],
     [tab]: result.data.rows }, { headers: { "Server-Timing": timing.header(), "X-Cache": result.hit && summary.hit ? "HIT" : "MISS" } });
 }

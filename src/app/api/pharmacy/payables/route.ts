@@ -1,3 +1,4 @@
+import { filterPayableSuppliers, payableQueueSearch } from "@/lib/pharmacy-payables-search";
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
 import { companyWhere } from "@/lib/pharmacy-company-sql";
 import { validDateOnly } from "@/lib/date-only";
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ message: "Invalid As of Date" }, { status: 400 });
   }
   const historical = asOf < today;
-  const cacheKey = `payables-company-v4:${asOf}:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `payables-company-v5:${asOf}:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const dueDate = Prisma.sql`COALESCE(due_date::date, CASE WHEN invoice_date IS NOT NULL AND credit_term_days >= 0 THEN invoice_date::date + credit_term_days END)`;
     const periodFilter = resolved.period === "overall"
@@ -84,9 +85,7 @@ export async function GET(req: NextRequest) {
     const baseFilter = historical
       ? Prisma.sql`${scope} AND invoice_date::date <= ${asOf}::date AND ${openAtCutoff}`
       : Prisma.sql`${scope} AND ${currentOpen}`;
-    const searchFilter = search
-      ? Prisma.sql` AND CONCAT_WS(' ', COALESCE(supplier_name, ''), invoice_number, COALESCE(po_number, '')) ILIKE ${`%${search}%`}`
-      : Prisma.empty;
+    const searchFilter = payableQueueSearch(search);
     const amount = Prisma.sql`COALESCE(net_amount, amount, 0)`;
     const overdue = Prisma.sql`(${dueDate} < ${asOf}::date)`;
     const dueSoon = Prisma.sql`(${dueDate} >= ${asOf}::date AND ${dueDate} <= ${asOf}::date + 7)`;
@@ -130,10 +129,7 @@ export async function GET(req: NextRequest) {
         : [],
     ]);
 
-    const allSuppliers = supplierResult.data;
-    const bySupplier = search
-      ? allSuppliers.filter((row) => row.supplier.toLowerCase().includes(search.toLowerCase()))
-      : allSuppliers;
+    const bySupplier = filterPayableSuppliers(supplierResult.data, search);
     return {
       asOf, historical, reviewCount: Number(reviewCount[0]?.count ?? 0),
       totals: {

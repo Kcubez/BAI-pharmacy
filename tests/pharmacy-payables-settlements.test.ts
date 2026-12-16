@@ -5,6 +5,8 @@ const mocks=vi.hoisted(()=>({session:vi.fn(),raw:vi.fn()}));
 vi.mock("@/lib/auth",()=>({auth:{api:{getSession:mocks.session}}}));
 vi.mock("@/lib/prisma",()=>({prisma:{$queryRaw:mocks.raw}}));
 import {GET} from "@/app/api/pharmacy/payables/route";
+import { GET as exportPayables } from "@/app/api/pharmacy/payables/export/route";
+import * as XLSX from "xlsx";
 const req=(view="settled")=>new NextRequest(`http://localhost/api/pharmacy/payables?view=${view}&company=NOVA&period=month&year=2026&month=8&page=2&limit=10`);
 beforeEach(()=>{mocks.session.mockResolvedValue({user:{id:"owner"}});mocks.raw.mockResolvedValue([]);});
 it("retains paid dates and unknown dates in an owner/company/invoice-period scoped queue",async()=>{
@@ -37,3 +39,43 @@ it("rejects an invalid cutoff before querying open payables", async () => {
   expect((await GET(request)).status).toBe(400);
   expect(mocks.raw).not.toHaveBeenCalled();
 });
+
+it.each(["aLvOr", "INV-42", "PO-17", "100%_"])(
+  "exports dashboard totals and preserves payment queue search for %s",
+  async search => {
+    const suppliers = [
+      { supplier: "Alvor", outstanding: 120, overdue: 80, dueSoon: 40, discountAtRisk: 4, invoices: BigInt(2) },
+      { supplier: "Zifam", outstanding: 50, overdue: 50, dueSoon: 0, discountAtRisk: 1, invoices: BigInt(1) },
+    ];
+    const invoice = { supplierName: "Alvor", invoiceNumber: "INV-42", poNumber: "PO-17", amount: 60 };
+    const pattern = search === "100%_" ? "%100\\%\\_%" : `%${search}%`;
+    const queue = search === "100%_" ? [] : [invoice];
+    mocks.raw.mockImplementation(async query => {
+      if (query.text.includes(" AS outstanding")) {
+        expect(query.values).not.toContain(pattern);
+        return suppliers;
+      }
+      if (query.text.includes("CONCAT_WS")) {
+        expect(query.values).toContain(pattern);
+        return query.text.includes("COUNT(*)") ? [{ count: BigInt(queue.length) }] : queue;
+      }
+      return [];
+    });
+    const query = new URLSearchParams({ period: "overall", asOf: "2026-08-31", q: search });
+    const dashboard = await (await GET(new NextRequest(`http://localhost/api/pharmacy/payables?${query}`))).json();
+    const exportResponse = await exportPayables(new NextRequest(`http://localhost/api/pharmacy/payables/export?${query}`));
+    expect(exportResponse.status).toBe(200);
+    const book = XLSX.read(Buffer.from(await exportResponse.arrayBuffer()));
+    const summary = Object.fromEntries(XLSX.utils.sheet_to_json<{ Field: string; Value: string | number }>(book.Sheets["Report Summary"])
+      .map(row => [row.Field, row.Value]));
+    expect(summary).toMatchObject({
+      "Total AP Outstanding (MMK)": dashboard.totals.outstanding,
+      "Total Overdue (MMK)": dashboard.totals.overdue,
+      "Total Discount at Risk (MMK)": dashboard.totals.discountAtRisk,
+      "Open Invoices": dashboard.totals.openCount,
+      "Payment Queue matches": queue.length,
+    });
+    expect(XLSX.utils.sheet_to_json(book.Sheets["Supplier Summary"])).toHaveLength(dashboard.bySupplier.length);
+    expect(XLSX.utils.sheet_to_json(book.Sheets["Payment Queue"])).toHaveLength(queue.length);
+  },
+);

@@ -18,6 +18,11 @@ export function inventoryAdvice(row: {
       ? "Stock is below the recorded minimum. Check incoming orders in Plan order."
       : "Less than 14 days of stock cover. Check incoming orders in Plan order." };
   }
+  if (tab === "fastMoving") {
+    return row.coverDays != null && row.coverDays < 30
+      ? { title: "Prioritize replenishment", detail: "High-velocity item with under 30 days of stock cover. Review incoming orders." }
+      : { title: "Keep in stock", detail: "High-velocity item with healthy stock cover in the selected period." };
+  }
   return { title: "Monitor stock", detail: "No replenishment or excess-stock signal under the current rules." };
 }
 

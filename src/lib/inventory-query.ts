@@ -4,7 +4,7 @@ import { z } from "zod";
 import { pharmacyInventorySummary } from "@/generated/prisma/sql";
 
 export const inventoryOptions = z.object({
-  tab: z.enum(["reorder", "belowMin", "stockout", "overstock", "slowMoving", "expiring"]).default("reorder"),
+  tab: z.enum(["reorder", "fastMoving", "belowMin", "stockout", "overstock", "slowMoving", "expiring"]).default("reorder"),
   expiryBucket: z.enum(["all", "expired", "90d", "180d"]).default("all"),
   sort: z.enum(["cover", "value", "qty"]).default("cover"),
 });
@@ -64,14 +64,24 @@ export function inventoryQueries(input: Omit<z.infer<typeof inventoryOptions>, "
     SELECT *,exp_date::date-${asOf.toISOString().slice(0,10)}::date AS days FROM expiry
   )`;
   const summary = pharmacyInventorySummary(userId, asOf.getUTCFullYear(), asOf.getUTCMonth()+1, since, until, days, new Date(asOf.getTime()-60*86400000), new Date(asOf.getTime()+180*86400000), asOf, company);
-  const predicates = { reorder: Prisma.sql`reorder`,belowMin: Prisma.sql`flag='low'`,stockout: Prisma.sql`flag='stockout'`,
-    overstock: Prisma.sql`flag='overstock'`,slowMoving: Prisma.sql`qty>0 AND (sold=0 OR last_sale<${new Date(asOf.getTime()-60*86400000)})`,expiring: Prisma.sql`TRUE` };
+  const predicates = {
+    reorder: Prisma.sql`reorder`,
+    fastMoving: Prisma.sql`sold>0 AND rounded_daily>0 AND last_sale>=${new Date(asOf.getTime()-60*86400000)}`,
+    belowMin: Prisma.sql`flag='low'`,
+    stockout: Prisma.sql`flag='stockout'`,
+    overstock: Prisma.sql`flag='overstock'`,
+    slowMoving: Prisma.sql`qty>0 AND (sold=0 OR last_sale<${new Date(asOf.getTime()-60*86400000)})`,
+    expiring: Prisma.sql`TRUE`,
+  };
   const expiry = tab==='expiring';
   const expiryFilter = input.expiryBucket === "expired" ? Prisma.sql`days<0`
     : input.expiryBucket === "90d" ? Prisma.sql`days BETWEEN 0 AND 90`
     : input.expiryBucket === "180d" ? Prisma.sql`days BETWEEN 91 AND 180` : Prisma.sql`TRUE`;
   const order = expiry ? (sort==='qty' ? Prisma.sql`balance DESC NULLS LAST,exp_date,id` : Prisma.sql`exp_date,id`)
-    : sort==='value' ? Prisma.sql`amount DESC NULLS LAST,item_code` : sort==='qty' ? Prisma.sql`qty DESC,item_code` : Prisma.sql`rounded_cover ASC NULLS LAST,item_code`;
+    : sort==='value' ? Prisma.sql`amount DESC NULLS LAST,item_code`
+    : sort==='qty' ? Prisma.sql`qty DESC,item_code`
+    : tab==='fastMoving' ? Prisma.sql`daily DESC,sold DESC,item_code`
+    : Prisma.sql`rounded_cover ASC NULLS LAST,item_code`;
   const projection = expiry ? Prisma.sql`id,item_code AS "itemCode",item_name AS "itemName",source_file_name AS "sourceFileName",exp_date AS "expDate",balance,
     days AS "daysToExpiry",source,batch_no AS "batchNo",supplier_name AS "supplierName",
     CASE WHEN days<0 THEN 'expired' WHEN days<=90 THEN '90d' ELSE '180d' END AS bucket`

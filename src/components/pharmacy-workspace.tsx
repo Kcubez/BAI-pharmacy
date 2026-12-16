@@ -62,6 +62,7 @@ import {
   periodQuery,
   usePharmacyAr,
   useExportPharmacyAr,
+  useExportPharmacyPayables,
   usePharmacyDeleteAll,
   usePharmacyImport,
   usePharmacyInventory,
@@ -916,7 +917,7 @@ function InventoryView() {
   const companyFilter = usePharmacyCompany();
   const [tab, setTab] = useQueryState(
     "inv-tab",
-    parseAsStringEnum(["reorder", "belowMin", "stockout", "overstock", "slowMoving", "expiring"]).withDefault("reorder"),
+    parseAsStringEnum(["reorder", "fastMoving", "belowMin", "stockout", "overstock", "slowMoving", "expiring"]).withDefault("reorder"),
   );
   const [page, setPage] = useQueryState("inv-page", parseAsInteger.withDefault(1));
   const [limit, setLimit] = useQueryState("inv-limit", parseAsInteger.withDefault(10));
@@ -941,6 +942,7 @@ function InventoryView() {
   const d = q.data;
   const tabMeta = {
     reorder: { title: "Reorder Recommendations", desc: "below Min or cover < 14 days — Max level" },
+    fastMoving: { title: "Fast-moving Items", desc: "Active items ranked by highest daily sales velocity" },
     belowMin: { title: "Below Min Level", desc: "qty < Min — STOCK BY PRICE levels" },
     stockout: { title: "Stock-out Items", desc: "qty 0 - Out of stock items" },
     overstock: { title: "Overstock Items", desc: "cover > 90 days" },
@@ -973,9 +975,9 @@ function InventoryView() {
             <FinanceKpiCard label="Expired / ≤90d" value={`${mmk(d.totals.expired ?? 0)} / ${mmk(d.totals.expiring90 ?? 0)}`} detail="Expired and near-expiry lots" status="Monitor" icon={Wallet} accentClass="border-l-emerald-500" />
           </FadeIn>
           <div className="flex flex-wrap items-center gap-2">
-            {(["reorder", "belowMin", "stockout", "overstock", "slowMoving", "expiring"] as const).map((t) => (
+            {(["reorder", "fastMoving", "belowMin", "stockout", "overstock", "slowMoving", "expiring"] as const).map((t) => (
               <Button key={t} size="sm" variant={tab === t ? "default" : "outline"} onClick={() => { setTab(t); setPage(1); }}>
-                {t === "slowMoving" ? "Slow-moving" : t === "belowMin" ? "Below Min" : t === "expiring" ? "Near-expiry" : t.charAt(0).toUpperCase() + t.slice(1)}
+                {t === "fastMoving" ? "Fast-moving" : t === "slowMoving" ? "Slow-moving" : t === "belowMin" ? "Below Min" : t === "expiring" ? "Near-expiry" : t.charAt(0).toUpperCase() + t.slice(1)}
               </Button>
             ))}
             <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -1131,6 +1133,7 @@ function PayablesView() {
   const [search, setSearch] = useQueryState("ap-q", parseAsString.withDefault(""));
   const dq = useDebounce(search);
   const q = usePharmacyPayables(periodKey, page, limit, dq, filter.isReady && companyFilter.isReady, companyFilter.company, selectedAsOf);
+  const exportPayables = useExportPharmacyPayables();
   const d = q.data?.asOf === selectedAsOf ? q.data : undefined;
   const suppliers = d?.bySupplier ?? [];
   const supplierTotalPages = Math.max(1, Math.ceil(suppliers.length / supplierLimit));
@@ -1190,7 +1193,10 @@ function PayablesView() {
                 <h3 className="font-bold text-foreground">Supplier Payable & Payment Priority</h3>
                 <p className="text-xs text-muted-foreground">Suppliers ranked by outstanding balance, highest first.</p>
               </div>
-              <div className="ml-auto">
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" disabled={exportPayables.isPending || q.isFetching} onClick={() => exportPayables.mutate({ period: periodKey, company: companyFilter.company, asOf: selectedAsOf, search: dq })}>
+                  <FileSpreadsheet className="h-4 w-4" />{exportPayables.isPending ? "Exporting…" : "Export Excel"}
+                </Button>
                 <Input
                   placeholder="Search supplier…"
                   value={search}
@@ -1333,7 +1339,7 @@ function ImportView() {
 function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
   const mutation = usePharmacyImport();
   const [kindOption, setKindOption] = useState("auto");
-  const [overwrite, setOverwrite] = useState(false);
+  const [overwrite, setOverwrite] = useState(true);
   const [replaceSnapshot, setReplaceSnapshot] = useState(false);
   const [backfillSnapshot, setBackfillSnapshot] = useState(false);
   const backfillAR = kindOption === "receivable" && backfillSnapshot;

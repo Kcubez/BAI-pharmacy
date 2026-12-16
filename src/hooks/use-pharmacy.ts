@@ -175,6 +175,7 @@ export interface PharmacyInventory {
   limit: number;
   filteredTotals?: { stockout: number; belowMin: number; overstock: number; slow: number; reorder: number };
   stockout: PharmacyInventoryRow[];
+  fastMoving?: PharmacyInventoryRow[];
   belowMin?: PharmacyInventoryRow[];
   overstock: PharmacyInventoryRow[];
   slowMoving: PharmacyInventoryRow[];
@@ -452,6 +453,20 @@ export function useExportPharmacyAr() {
       if(!response.ok) throw new Error((await response.json()).message ?? "Export failed");
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");link.href=url;link.download=`ar-collection-priority-${input.asOf}.xlsx`;
+      document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Export failed"),
+  });
+}
+
+export function useExportPharmacyPayables() {
+  return useMutation({
+    mutationFn: async (input: {period:string;company:string;asOf:string;search:string}) => {
+      const params = `${periodQuery(input.period)}&company=${encodeURIComponent(input.company)}&asOf=${input.asOf}&q=${encodeURIComponent(input.search)}`;
+      const response = await fetch(`/api/pharmacy/payables/export?${params}`, {cache:"no-store"});
+      if(!response.ok) throw new Error((await response.json()).message ?? "Export failed");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");link.href=url;link.download=`supplier-payables-${input.asOf}.xlsx`;
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Export failed"),
