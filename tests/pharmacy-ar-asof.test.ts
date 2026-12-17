@@ -21,7 +21,7 @@ it("binds reporting dates as DATE and applies sort before pagination",()=>{
  expect(q.priority.text).toContain("ORDER BY outstanding DESC");expect(q.priority.values.slice(-2)).toEqual([10,10]);
 });
 it("withholds totals instead of reporting zero when history is incomplete",async()=>{
- mocks.raw.mockImplementation(async(q:{text:string})=>q.text.includes("GROUP BY bucket")?[{bucket:"unavailable",count:1n,amount:100}]:[]);
+ mocks.raw.mockImplementation(async(q:{text:string})=>q.text.includes("GROUP BY bucket")?[{bucket:"unavailable",count:BigInt(1),amount:100}]:[]);
  const data=await readArReport("owner",parseArParams(new URLSearchParams("asOf=2026-08-31"),now));
  expect(data).toMatchObject({available:false,unavailableCount:1,total:{amount:null,count:null},overdue:{amount:null,count:null},priority:[]});
 });
@@ -45,7 +45,7 @@ it("uses the saved month-end snapshot for an Overall invoice scope", async () =>
     }
     expect(query.text).toContain("jsonb_populate_recordset");
     expect(query.values).toContain('[{"id":"older-invoice"}]');
-    return query.text.includes("GROUP BY bucket") ? [{ bucket: "1-30", count: 1n, amount: 100 }] : [];
+    return query.text.includes("GROUP BY bucket") ? [{ bucket: "1-30", count: BigInt(1), amount: 100 }] : [];
   });
   const data = await readArReport("owner", parseArParams(new URLSearchParams("period=overall&asOf=2026-06-30"), now));
   expect(data).toMatchObject({

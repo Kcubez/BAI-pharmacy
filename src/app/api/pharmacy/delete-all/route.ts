@@ -62,39 +62,42 @@ export async function DELETE(req: NextRequest) {
     counts[key] = (await fn()).count;
   };
 
-  if (scope === "purchase" || scope === "all") {
-    await wipe("purchaseOrders", () => prisma.purchaseOrder.updateMany({ where: { userId, ...notDeleted }, data }));
-    await wipe("purchaseInvoices", () => prisma.purchaseInvoice.updateMany({ where: { userId, ...notDeleted }, data }));
-  }
-  if (scope === "sales" || scope === "all") {
-    await wipe("salesLines", () => prisma.salesLine.updateMany({ where: { userId, ...notDeleted }, data }));
-  }
-  if (scope === "receivable" || scope === "all") {
-    await wipe("receivables", () => prisma.receivable.updateMany({ where: { userId, ...notDeleted }, data }));
-  }
-  if (scope === "stock" || scope === "all") {
-    await wipe("stockSnapshots", () => prisma.stockSnapshot.updateMany({ where: { userId, ...notDeleted }, data }));
-    await wipe("stockMovements", () => prisma.stockMovement.updateMany({ where: { userId, ...notDeleted }, data }));
-  }
-  // Expiry, store-in, returns, and Min/Max all influence the Inventory page.
-  // They must be cleared with stock data; otherwise the expiry KPI can retain
-  // stale counts after the snapshots have been deleted.
-  if (scope === "stock" || scope === "levels" || scope === "all") {
-    await wipe("expiryLots", () => prisma.expiryLot.updateMany({ where: { userId, ...notDeleted }, data }));
-    await wipe("stockReturns", () => prisma.stockReturn.updateMany({ where: { userId, ...notDeleted }, data }));
-    await wipe("storeInLots", () => prisma.storeInLot.updateMany({ where: { userId, ...notDeleted }, data }));
-    // Min/Max live on the product row — reset one-way (re-import restores).
-    // A full reset trashes the product itself; retain its levels for restoration.
-    if (scope !== "all") counts["resetLevels"] = (await prisma.pharmaProduct.updateMany({
-      where: { userId, ...notDeleted, OR: [{ minQty: { not: null } }, { maxQty: { not: null } }] },
-      data: { minQty: null, maxQty: null },
-    })).count;
-  }
-  if (scope === "all") {
-    // Masters last (transaction rows already trashed; FKs are SetNull).
-    await wipe("suppliers", () => prisma.supplier.updateMany({ where: { userId, ...notDeleted }, data }));
-    await wipe("products", () => prisma.pharmaProduct.updateMany({ where: { userId, ...notDeleted }, data }));
-  }
+  await prisma.$transaction(async (tx) => {
+    if (scope === "purchase" || scope === "all") {
+      await wipe("purchaseOrders", () => tx.purchaseOrder.updateMany({ where: { userId, ...notDeleted }, data }));
+      await wipe("purchaseInvoices", () => tx.purchaseInvoice.updateMany({ where: { userId, ...notDeleted }, data }));
+    }
+    if (scope === "sales" || scope === "all") {
+      await wipe("salesLines", () => tx.salesLine.updateMany({ where: { userId, ...notDeleted }, data }));
+    }
+    if (scope === "receivable" || scope === "all") {
+      await wipe("receivables", () => tx.receivable.updateMany({ where: { userId, ...notDeleted }, data }));
+      await tx.receivableSnapshot.updateMany({ where: { userId, deletedAt: null }, data: { deletedAt: data.deletedAt } });
+    }
+    if (scope === "stock" || scope === "all") {
+      await wipe("stockSnapshots", () => tx.stockSnapshot.updateMany({ where: { userId, ...notDeleted }, data }));
+      await wipe("stockMovements", () => tx.stockMovement.updateMany({ where: { userId, ...notDeleted }, data }));
+    }
+    // Expiry, store-in, returns, and Min/Max all influence the Inventory page.
+    // They must be cleared with stock data; otherwise the expiry KPI can retain
+    // stale counts after the snapshots have been deleted.
+    if (scope === "stock" || scope === "levels" || scope === "all") {
+      await wipe("expiryLots", () => tx.expiryLot.updateMany({ where: { userId, ...notDeleted }, data }));
+      await wipe("stockReturns", () => tx.stockReturn.updateMany({ where: { userId, ...notDeleted }, data }));
+      await wipe("storeInLots", () => tx.storeInLot.updateMany({ where: { userId, ...notDeleted }, data }));
+      // Min/Max live on the product row — reset one-way (re-import restores).
+      // A full reset trashes the product itself; retain its levels for restoration.
+      if (scope !== "all") counts["resetLevels"] = (await tx.pharmaProduct.updateMany({
+        where: { userId, ...notDeleted, OR: [{ minQty: { not: null } }, { maxQty: { not: null } }] },
+        data: { minQty: null, maxQty: null },
+      })).count;
+    }
+    if (scope === "all") {
+      // Masters last (transaction rows already trashed; FKs are SetNull).
+      await wipe("suppliers", () => tx.supplier.updateMany({ where: { userId, ...notDeleted }, data }));
+      await wipe("products", () => tx.pharmaProduct.updateMany({ where: { userId, ...notDeleted }, data }));
+    }
+  }, { timeout: 30_000 });
 
   const total = Object.entries(counts).reduce((s, [key, n]) => s + (key === "resetLevels" ? 0 : n), 0);
   await bumpCacheVersion("pharmacy", userId);

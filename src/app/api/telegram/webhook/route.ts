@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import * as XLSX from "xlsx";
@@ -2259,7 +2260,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ ok: true });
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const otp = randomInt(100000, 1000000).toString();
         const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
 
         await prisma.telegramSender.update({
@@ -2267,6 +2268,7 @@ export async function POST(req: NextRequest) {
           data: {
             email: normalizedEmail,
             otpCode: otp,
+            otpFailedAttempts: 0,
             otpExpiresAt,
             activeReportType: 'awaiting_otp',
             isVerified: false,
@@ -2323,6 +2325,15 @@ export async function POST(req: NextRequest) {
       // 4. State: Awaiting OTP input
       if (sender.activeReportType === 'awaiting_otp') {
         const code = text;
+        const maxAttempts = 5;
+        const now = new Date();
+        const activeChallenge = {
+          id: sender.id,
+          activeReportType: "awaiting_otp",
+          otpCode: sender.otpCode,
+          otpExpiresAt: { equals: sender.otpExpiresAt, gt: now },
+          otpFailedAttempts: { lt: maxAttempts },
+        };
 
         if (!code || !/^\d{6}$/.test(code)) {
           await sendTelegramMessage({
@@ -2342,7 +2353,13 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ ok: true });
         }
 
-        if (sender.otpCode !== code || !sender.otpExpiresAt || sender.otpExpiresAt < new Date()) {
+        if (sender.otpCode !== code || !sender.otpExpiresAt || sender.otpExpiresAt <= now || sender.otpFailedAttempts >= maxAttempts) {
+          if (sender.otpCode && sender.otpExpiresAt && sender.otpCode !== code) {
+            await prisma.telegramSender.updateMany({
+              where: activeChallenge,
+              data: { otpFailedAttempts: { increment: 1 } },
+            });
+          }
           await sendTelegramMessage({
             botToken: settings?.botToken,
             chatId,
@@ -2355,6 +2372,7 @@ export async function POST(req: NextRequest) {
               "",
               "ကုဒ်မှားယွင်းနေပါသည် သို့မဟုတ်",
               "သက်တမ်းကုန်ဆုံးသွားပါပြီ။",
+              "ကုဒ်အသစ်တောင်းရန် /link ကို အသုံးပြုပါ။",
             ].join("\n"),
             replyMarkup: KEYBOARD_UNLINKED,
           });
@@ -2371,13 +2389,18 @@ export async function POST(req: NextRequest) {
           orderBy: { createdAt: 'asc' },
         });
 
-        if (preRegistered) {
+        const verified = preRegistered && await prisma.$transaction(async (tx) => {
+          const claimed = await tx.telegramSender.updateMany({
+            where: activeChallenge,
+            data: { otpCode: null, otpExpiresAt: null, otpFailedAttempts: 0 },
+          });
+          if (claimed.count !== 1) return false;
           const displayName = displayNameFromTelegramUser(from);
           if (preRegistered.id !== sender.id) {
             // Merge the pre-registered record's permissions INTO the active
             // Telegram sender (which already owns messages, demand records, etc.)
             // then delete the empty placeholder to avoid duplicates.
-            await prisma.telegramSender.update({
+            await tx.telegramSender.update({
               where: { id: sender.id },
               data: {
                 firstName: from.first_name || "Unknown",
@@ -2396,12 +2419,12 @@ export async function POST(req: NextRequest) {
             });
 
             // Delete the empty pre-registered placeholder (no linked data)
-            await prisma.telegramSender.delete({
+            await tx.telegramSender.delete({
               where: { id: preRegistered.id },
             });
           } else {
             // They were already on the same record (e.g. re-linking)
-            await prisma.telegramSender.update({
+            await tx.telegramSender.update({
               where: { id: sender.id },
               data: {
                 isVerified: true,
@@ -2412,7 +2435,9 @@ export async function POST(req: NextRequest) {
               },
             });
           }
-        } else {
+          return true;
+        });
+        if (!verified) {
           await sendTelegramMessage({
             botToken: settings?.botToken,
             chatId,
@@ -2423,7 +2448,7 @@ export async function POST(req: NextRequest) {
               "",
               "━━━━━━━━━━━━━━━━━━━━",
               "",
-              "Staff Bot Access မှာ ကြိုတင်စာရင်းသွင်းထားသော email ကို မတွေ့ပါ။",
+              "OTP သက်တမ်းနှင့် Staff Bot Access စာရင်းကို ပြန်စစ်ပေးပါ။",
               "Business Owner အား ဆက်သွယ်ပေးပါ။",
             ].join("\n"),
             replyMarkup: KEYBOARD_UNLINKED,

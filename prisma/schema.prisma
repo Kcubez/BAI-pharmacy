@@ -176,6 +176,7 @@ model TelegramSender {
   isVerified         Boolean   @default(false)
   otpCode            String?
   otpExpiresAt       DateTime?
+  otpFailedAttempts  Int       @default(0)
   isAuthorized       Boolean   @default(false)
   allowedDepartments String[]  @default([])
 
@@ -1066,6 +1067,7 @@ model ReceivableSnapshot {
   sourceFile String @map("source_file")
   sheetName  String @map("sheet_name")
   rows       Json
+  deletedAt  DateTime? @map("deleted_at")
 
   @@id([userId, period])
   @@map("receivable_snapshot")

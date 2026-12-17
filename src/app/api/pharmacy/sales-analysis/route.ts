@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   if (!paging.success) return NextResponse.json({ message: paging.error.issues[0]?.message ?? "Invalid paging" }, { status: 400 });
 
   const topN = paging.data.limit;
-  const cacheKey = `sales-v9:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `sales-v10:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const [rows, returnRows] = await Promise.all([
       prisma.$queryRawTyped(pharmacySalesAnalysis(session.user.id, start, end, topN, company, salesCustomerAliases(session.user.id))),
@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
         CROSS JOIN LATERAL jsonb_to_recordset(snapshot.rows->'returns')
           AS returned(company_name text, return_amount double precision)
         WHERE snapshot.user_id = ${session.user.id}
+          AND snapshot.deleted_at IS NULL
           AND (snapshot.period || '-01')::date >= ${start}::timestamp::date
           AND (snapshot.period || '-01')::date + INTERVAL '1 month' <= ${end}::timestamp
           AND EXISTS (SELECT 1 FROM receivable WHERE user_id = snapshot.user_id AND deleted_at IS NULL)

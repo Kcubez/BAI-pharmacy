@@ -124,7 +124,7 @@ export async function readArReport(userId:string,input:ArParams,exportAll=false)
    SELECT source_file AS "sourceFile", sheet_name AS "sheetName",
      CASE WHEN jsonb_typeof(rows) = 'array' THEN rows ELSE rows->'balances' END AS rows
    FROM receivable_snapshot
-   WHERE user_id=${userId} AND period=${period}
+   WHERE user_id=${userId} AND period=${period} AND deleted_at IS NULL
      AND EXISTS (SELECT 1 FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL)
  `) : [];
  const queries=arQueries(userId,input,exportAll,snapshot?.rows);

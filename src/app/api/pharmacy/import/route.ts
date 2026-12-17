@@ -73,9 +73,10 @@ export async function POST(req: NextRequest) {
     const snapshotPeriods = summaries.flatMap(sheet => sheet.snapshotPeriod ? [sheet.snapshotPeriod] : []).sort();
     return NextResponse.json({ fileName: file.name, batchId, created, updated, sheets: summaries, snapshotPeriods });
   } catch (e) {
-    return NextResponse.json(
-      { message: `Import failed: ${(e as Error).message}` },
-      { status: e instanceof ImportBusyError || e instanceof ImportSourceError ? 409 : 500 },
-    );
+    if (e instanceof ImportBusyError || e instanceof ImportSourceError) {
+      return NextResponse.json({ message: `Import failed: ${e.message}` }, { status: 409 });
+    }
+    console.error("Pharmacy import failed", e);
+    return NextResponse.json({ message: "Import failed. Please try again." }, { status: 500 });
   }
 }

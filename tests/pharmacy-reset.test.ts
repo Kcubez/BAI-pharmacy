@@ -3,11 +3,19 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), count: vi.fn(), updateMany: vi.fn(), bump: vi.fn(), publish: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
-vi.mock("@/lib/prisma", () => ({ prisma: Object.fromEntries([
-  "purchaseOrder", "purchaseInvoice", "salesLine", "receivable", "stockSnapshot", "stockMovement",
-  "expiryLot", "stockReturn", "storeInLot", "supplier", "pharmaProduct",
-].map(key => [key, { count: mocks.count, updateMany: mocks.updateMany }])) }));
+vi.mock("@/lib/prisma", () => {
+  const models = Object.fromEntries([
+    "purchaseOrder", "purchaseInvoice", "salesLine", "receivable", "stockSnapshot", "stockMovement",
+    "expiryLot", "stockReturn", "storeInLot", "supplier", "pharmaProduct",
+  ].map(key => [key, { count: mocks.count, updateMany: mocks.updateMany }]));
+  const transaction = {
+    ...models,
+    receivableSnapshot: { updateMany: mocks.updateMany },
+  };
+  return { prisma: { ...models, $transaction: (run: (tx: typeof transaction) => unknown) => run(transaction) } };
+});
 vi.mock("@/lib/upstash", () => ({ bumpCacheVersion: mocks.bump, publishEvent: mocks.publish }));
+import { POST as restore } from "@/app/api/pharmacy/restore/route";
 import { GET, DELETE } from "@/app/api/pharmacy/delete-all/route";
 beforeEach(() => {
   mocks.session.mockResolvedValue({ user: { id: "owner", role: "user" } });
@@ -34,11 +42,24 @@ it("rejects an all-data reset without its explicit confirmation", async () => {
 it("moves only the owner's active records to Trash, preserving product levels", async () => {
   const response = await DELETE(new NextRequest("http://localhost/api/pharmacy/delete-all?scope=all", { method: "DELETE", headers: { "x-pharmacy-confirmation": "RESET" } }));
   expect(await response.json()).toMatchObject({ success: true, total: 22, counts: { products: 2, suppliers: 2 } });
-  expect(mocks.updateMany).toHaveBeenCalledTimes(11);
+  expect(mocks.updateMany).toHaveBeenCalledTimes(12);
+  expect(mocks.updateMany).toHaveBeenCalledWith({
+    where: { userId: "owner", deletedAt: null }, data: { deletedAt: expect.any(Date) },
+  });
   for (const [args] of mocks.updateMany.mock.calls) {
     expect(args.where).toEqual({ userId: "owner", deletedAt: null });
-    expect(args.data).toMatchObject({ deletedAt: expect.any(Date), deletedByUserId: "owner" });
+    expect(args.data.deletedAt).toBeInstanceOf(Date);
+    if ("deletedByUserId" in args.data) expect(args.data.deletedByUserId).toBe("owner");
     expect(args.data).not.toHaveProperty("minQty");
   }
   expect(mocks.bump).toHaveBeenCalledWith("pharmacy", "owner");
+});
+
+it("restricts pharmacy restore to administrators", async () => {
+  const response = await restore(new NextRequest("http://localhost/api/pharmacy/restore", {
+    method: "POST",
+    body: JSON.stringify({ scope: "receivable" }),
+  }));
+  expect(response.status).toBe(403);
+  expect(mocks.updateMany).not.toHaveBeenCalled();
 });

@@ -64,11 +64,14 @@ export function readPharmacyWorkbook(fileBuffer: Buffer): SheetRef[] {
   const out: SheetRef[] = [];
   for (const sheetName of workbook.SheetNames) {
     const ws = workbook.Sheets[sheetName];
-    if (workbook.Workbook?.WBProps?.date1904) {
-      for (const address of Object.keys(ws)) {
-        const cell = ws[address];
-        if (!address.startsWith("!") && cell?.t === "n" && typeof cell.v === "number" && cell.z && XLSX.SSF.is_date(String(cell.z))) cell.v += 1462;
-      }
+    const dateOffset = workbook.Workbook?.WBProps?.date1904 ? 1462 : 0;
+    // SheetJS also converts formatted dates during sheet_to_json, even with raw output.
+    for (const address of Object.keys(ws)) {
+      if (address.startsWith("!")) continue;
+      const cell = ws[address];
+      if (!cell?.z || !XLSX.SSF.is_date(cell.z)) continue;
+      if (cell.t === "n" && typeof cell.v === "number") cell.v += dateOffset;
+      delete cell.z;
     }
     const grid = XLSX.utils.sheet_to_json<unknown[]>(ws, {
       header: 1,
@@ -1801,7 +1804,7 @@ async function importPharmacyWorkbookContents(
       await pharmacyImportDb().receivableSnapshot.upsert({
         where: { userId_period: { userId, period: version.period } },
         create: { userId, period: version.period, ...snapshot },
-        update: snapshot,
+        update: { ...snapshot, deletedAt: null },
       });
     }
     if (opts.backfillReceivables) {
