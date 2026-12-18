@@ -1,7 +1,7 @@
 import { arSnapshotPeriod } from "@/lib/pharmacy-ar-snapshot";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { companyWhere } from "@/lib/pharmacy-company-sql";
+import { companyKeySql, companyWhere } from "@/lib/pharmacy-company-sql";
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
 import { parsePeriodParams, resolvePeriodRange } from "@/lib/period-range";
 import { pharmacyPageSchema } from "@/lib/validations";
@@ -69,19 +69,101 @@ export function arEligibilitySql(userId:string,input:Pick<ArParams,"company"|"as
      ${invoicePeriod} ${companyWhere(Prisma.sql`company_name`,company)}
  )`;
 }
+export interface ArSnapshotRecord {
+  period: string;
+  sourceFile: string;
+  sheetName: string;
+  rows: unknown[];
+}
+export interface ArOpenSummaryRow {
+  company: string | null;
+  outstanding: number;
+  overdue: number;
+  invoices: number | bigint;
+  unavailable: number | bigint;
+}
+export interface ArSnapshotSummaryResult {
+  snapshot: { period: string; sourceFile: string; sheetName: string };
+  rows: ArOpenSummaryRow[];
+}
+export async function readArSnapshot(userId: string, asOf: string): Promise<ArSnapshotRecord | null> {
+  const period = arSnapshotPeriod(asOf);
+  if (!period) return null;
+  const [snapshot] = await prisma.$queryRaw<Array<{ sourceFile: string; sheetName: string; rows: unknown[] }>>(Prisma.sql`
+    SELECT source_file AS "sourceFile", sheet_name AS "sheetName",
+      COALESCE(CASE WHEN jsonb_typeof(rows) = 'array' THEN rows ELSE rows->'balances' END, '[]'::jsonb) AS rows
+    FROM receivable_snapshot
+    WHERE user_id=${userId} AND period=${period} AND deleted_at IS NULL
+      AND EXISTS (SELECT 1 FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL)
+  `);
+  return snapshot ? { period, ...snapshot } : null;
+}
+export function arSnapshotEligibleSql(asOf: string, company: string, snapshotRows: unknown[]) {
+  return Prisma.sql`WITH eligible AS (
+    SELECT *, COALESCE(due_date::date, invoice_date::date + credit_terms) AS effective_due,
+      COALESCE(net_amount, amount)::double precision AS effective_outstanding,
+      (COALESCE(net_amount, amount) IS NULL) AS unavailable
+    FROM jsonb_populate_recordset(NULL::public.receivable, ${JSON.stringify(snapshotRows)}::jsonb)
+    WHERE invoice_date::date <= ${asOf}::date
+      AND payment_status IN ('pending', 'overdue')
+      ${companyWhere(Prisma.sql`company_name`, company)}
+  )`;
+}
+export function arSnapshotSummaryQuery(userId: string, period: string, asOf: string, company: string) {
+  return Prisma.sql`WITH snapshot AS (
+    SELECT source_file, sheet_name,
+      COALESCE(CASE WHEN jsonb_typeof(rows) = 'array' THEN rows ELSE rows->'balances' END, '[]'::jsonb) AS rows
+    FROM receivable_snapshot
+    WHERE user_id = ${userId} AND period = ${period} AND deleted_at IS NULL
+      AND EXISTS (SELECT 1 FROM receivable WHERE user_id = ${userId} AND deleted_at IS NULL)
+    LIMIT 1
+  ), eligible AS (
+    SELECT r.*,
+      COALESCE(r.due_date::date, r.invoice_date::date + r.credit_terms) AS effective_due,
+      COALESCE(r.net_amount, r.amount)::double precision AS effective_outstanding,
+      (COALESCE(r.net_amount, r.amount) IS NULL) AS unavailable
+    FROM snapshot s
+    CROSS JOIN LATERAL jsonb_populate_recordset(NULL::public.receivable, s.rows) AS r
+    WHERE r.invoice_date::date <= ${asOf}::date
+      AND r.payment_status IN ('pending', 'overdue')
+      ${companyWhere(Prisma.sql`r.company_name`, company)}
+  ), grouped AS (
+    SELECT ${companyKeySql(Prisma.sql`company_name`)} AS company,
+      COALESCE(sum(effective_outstanding) FILTER (WHERE NOT unavailable), 0)::double precision AS outstanding,
+      COALESCE(sum(effective_outstanding) FILTER (WHERE NOT unavailable AND effective_due < ${asOf}::date), 0)::double precision AS overdue,
+      count(*) FILTER (WHERE NOT unavailable)::bigint AS invoices,
+      count(*) FILTER (WHERE unavailable)::bigint AS unavailable
+    FROM eligible WHERE unavailable OR effective_outstanding <> 0 GROUP BY 1
+  )
+  SELECT
+    (SELECT count(*)::int FROM snapshot) AS "snapshotFound",
+    (SELECT source_file FROM snapshot) AS "sourceFile",
+    (SELECT sheet_name FROM snapshot) AS "sheetName",
+    COALESCE((SELECT jsonb_agg(jsonb_build_object(
+      'company', company,
+      'outstanding', outstanding,
+      'overdue', overdue,
+      'invoices', invoices,
+      'unavailable', unavailable
+    )) FROM grouped), '[]'::jsonb) AS rows`;
+}
+export async function readArSnapshotSummary(userId: string, asOf: string, company: string): Promise<ArSnapshotSummaryResult | null> {
+  const period = arSnapshotPeriod(asOf);
+  if (!period) return null;
+  const [result] = await prisma.$queryRaw<Array<{ snapshotFound: number; sourceFile: string | null; sheetName: string | null; rows: ArOpenSummaryRow[] }>>(
+    arSnapshotSummaryQuery(userId, period, asOf, company),
+  );
+  if (!result || !result.snapshotFound) return null;
+  return {
+    snapshot: { period, sourceFile: result.sourceFile ?? "", sheetName: result.sheetName ?? "" },
+    rows: Array.isArray(result.rows) ? result.rows : [],
+  };
+}
 /** Dates are DATE parameters so host timezone cannot shift a reporting boundary. */
 export function arQueries(userId:string,input:ArParams,exportAll=false,snapshotRows?: unknown[]) {
  const {asOf,search,page,limit,sort}=input;
  const eligible = snapshotRows
-   ? Prisma.sql`WITH eligible AS (
-       SELECT *, COALESCE(due_date::date, invoice_date::date + credit_terms) AS effective_due,
-         COALESCE(net_amount, amount)::double precision AS effective_outstanding,
-         (COALESCE(net_amount, amount) IS NULL) AS unavailable
-       FROM jsonb_populate_recordset(NULL::public.receivable, ${JSON.stringify(snapshotRows)}::jsonb)
-       WHERE invoice_date::date <= ${asOf}::date
-         AND payment_status IN ('pending', 'overdue')
-         ${companyWhere(Prisma.sql`company_name`,input.company)}
-     )`
+   ? arSnapshotEligibleSql(asOf, input.company, snapshotRows)
    : arEligibilitySql(userId,input);
  const ctes=Prisma.sql`${eligible}, aged AS (
    SELECT *,effective_outstanding AS outstanding,
@@ -119,14 +201,7 @@ export function arQueries(userId:string,input:ArParams,exportAll=false,snapshotR
  };
 }
 export async function readArReport(userId:string,input:ArParams,exportAll=false) {
- const period = input.period === "overall" ? arSnapshotPeriod(input.asOf) : null;
- const [snapshot] = period ? await prisma.$queryRaw<Array<{ sourceFile: string; sheetName: string; rows: unknown[] }>>(Prisma.sql`
-   SELECT source_file AS "sourceFile", sheet_name AS "sheetName",
-     CASE WHEN jsonb_typeof(rows) = 'array' THEN rows ELSE rows->'balances' END AS rows
-   FROM receivable_snapshot
-   WHERE user_id=${userId} AND period=${period} AND deleted_at IS NULL
-     AND EXISTS (SELECT 1 FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL)
- `) : [];
+ const snapshot = input.period === "overall" ? await readArSnapshot(userId, input.asOf) : null;
  const queries=arQueries(userId,input,exportAll,snapshot?.rows);
  const [summary,priority,count,review,reviewCount]=await Promise.all([
   prisma.$queryRaw<Array<{bucket:string;count:bigint;amount:number}>>(queries.summary),
@@ -142,7 +217,7 @@ export async function readArReport(userId:string,input:ArParams,exportAll=false)
  const total=summary.filter(r=>r.bucket!=="unavailable").reduce((s,r)=>({amount:s.amount+Number(r.amount),count:s.count+Number(r.count)}),{amount:0,count:0});
  const hidden={amount:null,count:null};
  return {asOf:input.asOf,historical:input.historical,available,unavailableCount,
-  snapshot: snapshot ? { period, sourceFile: snapshot.sourceFile, sheetName: snapshot.sheetName } : null,
+  snapshot: snapshot ? { period: snapshot.period, sourceFile: snapshot.sourceFile, sheetName: snapshot.sheetName } : null,
   reason:available?null:"A reliable balance needs invoice dates, dated settlements, return adjustments and partial-payment details. The imported files do not contain enough history for this selection.",
   total:available?total:hidden,current:available?get("current"):hidden,overdue:available?overdue:hidden,
   unaged:available?get("unknown"):hidden,buckets:available?buckets:[],

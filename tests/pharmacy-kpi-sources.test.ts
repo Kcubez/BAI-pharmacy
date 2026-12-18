@@ -25,3 +25,17 @@ it("uses older debts for the AR card independently of invoice period",()=>{
  expect(query.text).not.toContain("invoice_date::date>=");expect(query.values).toContain("2026-08-31");
 });
 it("keeps hostile company text out of SQL",async()=>{const company="x' OR 1=1 --";await GET(request(`metric=sales&company=${encodeURIComponent(company)}`));const [query]=mocks.raw.mock.calls[0];expect(query.text).not.toContain(company);expect(query.values).toContain(company.toLowerCase());});
+it("reads the saved month-end AR snapshot for AR KPI sources when available",async()=>{
+ mocks.raw
+  .mockResolvedValueOnce([{sourceFile:"jun july aug receivable.xlsx",sheetName:"June",rows:[{id:"snap-1",company_name:"Zifam",invoice_date:"2026-05-01",payment_status:"overdue",net_amount:5000}]}])
+  .mockResolvedValueOnce([{totalSources:1,totalRecords:862,amount:535989052,unavailableRecords:0,stockPeriod:null,rows:[{component:"ar",fileName:"jun july aug receivable.xlsx",sheetName:"June",records:862,amount:535989052,unavailableRecords:0}]}]);
+ const response=await GET(request("metric=ar&period=month&year=2026&month=6&reportAt=2026-09-07T12:00:00.000Z"));
+ expect(response.status).toBe(200);
+ expect(mocks.raw).toHaveBeenCalledTimes(2);
+ expect(mocks.raw.mock.calls[0][0].text).toContain("FROM receivable_snapshot");
+ expect(mocks.raw.mock.calls[0][0].values).toContain("2026-06");
+ expect(mocks.raw.mock.calls[1][0].text).toContain("jsonb_populate_recordset");
+ const body=await response.json();
+ expect(body).toMatchObject({metric:"ar",asOf:"2026-06-30",amount:535989052,totalRecords:862});
+ expect(body.description).toContain("Monthly AR snapshot (2026-06 · jun july aug receivable.xlsx · June)");
+});

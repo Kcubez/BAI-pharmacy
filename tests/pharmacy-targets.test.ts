@@ -6,13 +6,14 @@ vi.hoisted(() => {
   vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
   vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
 });
-const mocks = vi.hoisted(() => ({ session: vi.fn(), find: vi.fn(), save: vi.fn(), raw: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), find: vi.fn(), save: vi.fn(), raw: vi.fn(), queryRaw: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   periodTarget: { findFirst: mocks.find, upsert: mocks.save },
   salesLine: { groupBy: async () => [] },
   receivable: { groupBy: async () => [] },
   $queryRawTyped: mocks.raw,
+  $queryRaw: mocks.queryRaw,
 } }));
 vi.mock("@/generated/prisma/sql", () => Object.fromEntries([
   "pharmacyCompanySales", "pharmacyOverviewTotals", "pharmacyOpenArSummary", "pharmacyOpenApSummary",
@@ -45,6 +46,7 @@ beforeEach(async () => {
     rows.set(id, saved);
     return saved;
   });
+  mocks.queryRaw.mockResolvedValue([{ snapshotFound: 0, sourceFile: null, sheetName: null, rows: [] }]);
   mocks.raw.mockImplementation(async ({ kind }) => {
     if (kind === "pharmacyOverviewTotals") return [{ sales: 400, collected: 800, purchased: 200, collectionByBank: [] }];
     if (kind === "pharmacyOpenArSummary") return [{ outstanding: 100, overdue: 20, invoices: 3 }];
@@ -102,6 +104,7 @@ it("requires a session to save targets", async () => {
 });
 
 it("uses historical AR dates but current AP balances for the selected invoice period", async () => {
+  mocks.queryRaw.mockResolvedValue([{ snapshotFound: 0, sourceFile: null, sheetName: null, rows: [] }]);
   mocks.raw.mockImplementation(async ({ kind }) => {
     if (kind === "pharmacyOverviewTotals") return [{ collectionByBank: [] }];
     if (kind === "pharmacyOpenArSummary") return [{ outstanding: 0, overdue: 0, invoices: 0, unavailable: 0 }];
@@ -139,6 +142,7 @@ it("uses historical AR cutoffs and current AP status within the selected invoice
 });
 
 it("keeps an empty historical overview free of today's expiry alerts and chart data", async () => {
+  mocks.queryRaw.mockResolvedValue([{ snapshotFound: 0, sourceFile: null, sheetName: null, rows: [] }]);
   mocks.raw.mockImplementation(async ({ kind }) => {
     if (kind === "pharmacyOverviewTotals") return [{ collectionByBank: [], expiring90: 10, salesLines: 0, collectionInvoices: 0, purchaseInvoices: 0, stockSkus: 0 }];
     if (kind === "pharmacyMonthlyCollections") return [{ month: "2026-07", total: 900 }];
@@ -163,4 +167,45 @@ it("anchors populated yearly charts to the selected year", async () => {
   expect(result.cashflow).toHaveLength(12);
   expect(result.cashflow[0].month).toBe("2024-01");
   expect(result.cashflow[11].month).toBe("2024-12");
+});
+
+it("uses the saved month-end AR snapshot on CEO Overview instead of live receivables", async () => {
+  mocks.queryRaw.mockResolvedValueOnce([{
+    snapshotFound: 1,
+    sourceFile: "jun july aug receivable.xlsx",
+    sheetName: "June",
+    rows: [
+      { company: "zifam", outstanding: 300_000_000, overdue: 200_000_000, invoices: 500, unavailable: 0 },
+      { company: "mega", outstanding: 235_989_052, overdue: 100_000_000, invoices: 362, unavailable: 0 },
+    ],
+  }]);
+  const result = await (await overview(new NextRequest("http://localhost/api/pharmacy/overview?period=month&year=2026&month=6"))).json();
+  expect(result.ar).toMatchObject({
+    asOf: "2026-06-30",
+    available: true,
+    outstanding: 535_989_052,
+    overdue: 300_000_000,
+    openCount: 862,
+    dataPeriod: "2026-06",
+    snapshot: { period: "2026-06", sourceFile: "jun july aug receivable.xlsx", sheetName: "June" },
+  });
+  expect(result.companyHealth.find((row: { company: string }) => row.company === "Zifam")?.arOverdue).toBe(200_000_000);
+});
+
+it("keeps zero from a saved snapshot when the selected company has no open snapshot rows", async () => {
+  mocks.queryRaw.mockResolvedValueOnce([{
+    snapshotFound: 1,
+    sourceFile: "jun july aug receivable.xlsx",
+    sheetName: "June",
+    rows: [],
+  }]);
+  const result = await (await overview(new NextRequest("http://localhost/api/pharmacy/overview?period=month&year=2026&month=6&company=zifam"))).json();
+  expect(result.ar).toMatchObject({
+    asOf: "2026-06-30",
+    available: true,
+    outstanding: 0,
+    overdue: 0,
+    openCount: 0,
+    snapshot: { period: "2026-06", sourceFile: "jun july aug receivable.xlsx", sheetName: "June" },
+  });
 });

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
 import { companyWhere, salesCompanySql } from "@/lib/pharmacy-company-sql";
-import { arEligibilitySql, validDateOnly } from "@/lib/pharmacy-ar";
+import { arEligibilitySql, arSnapshotEligibleSql, validDateOnly, type ArSnapshotRecord } from "@/lib/pharmacy-ar";
 import { parsePeriodParams, resolvePeriodRange } from "@/lib/period-range";
 import { OPEN_AP_STATUSES } from "@/lib/constants";
 
@@ -27,7 +27,7 @@ export function parseKpiSourceParams(params:URLSearchParams,now=new Date()) {
 }
 export type KpiSourceParams=ReturnType<typeof parseKpiSourceParams>;
 /** Same record eligibility and amount expressions as CEO Overview. Bound inputs only. */
-export function kpiSourcesQuery(userId:string,input:KpiSourceParams) {
+export function kpiSourcesQuery(userId:string,input:KpiSourceParams,snapshot?:ArSnapshotRecord|null) {
   const {metric,company,start,end,asOf,historical,page,limit,period}=input;
   const sales=Prisma.sql`SELECT 'sales'::text AS component,source_file_name,source_sheet,
     COALESCE(amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
@@ -55,9 +55,18 @@ export function kpiSourcesQuery(userId:string,input:KpiSourceParams) {
         AND (make_date(year,month,1)+interval '1 month - 1 day')<=${asOf}::date ORDER BY year DESC,month DESC LIMIT 1)
       ${companyWhere(Prisma.sql`(SELECT p.principal FROM pharma_product p WHERE p.user_id=s.user_id AND p.deleted_at IS NULL
         AND (p.id=s.product_id OR (s.product_id IS NULL AND p.item_code=s.item_code)) ORDER BY p.id LIMIT 1)`,company)}`;
-  const ar=Prisma.sql`SELECT 'ar'::text AS component,source_file_name,source_sheet,
-    effective_outstanding AS amount,unavailable,NULL::text AS stock_period FROM eligible WHERE unavailable OR effective_outstanding<>0`;
-  const eligibility=metric==="ar" ? Prisma.sql`${arEligibilitySql(userId,{company,asOf,historical,period:"overall",from:"1900-01-01",to:"9999-12-31"})},` : Prisma.sql`WITH`;
+  const ar=snapshot
+    ? Prisma.sql`SELECT 'ar'::text AS component,
+        COALESCE(NULLIF(trim(source_file_name),''), ${snapshot.sourceFile}) AS source_file_name,
+        COALESCE(NULLIF(trim(source_sheet),''), ${snapshot.sheetName}) AS source_sheet,
+        effective_outstanding AS amount,unavailable,NULL::text AS stock_period FROM eligible WHERE unavailable OR effective_outstanding<>0`
+    : Prisma.sql`SELECT 'ar'::text AS component,source_file_name,source_sheet,
+        effective_outstanding AS amount,unavailable,NULL::text AS stock_period FROM eligible WHERE unavailable OR effective_outstanding<>0`;
+  const eligibility=metric==="ar"
+    ? snapshot
+      ? Prisma.sql`${arSnapshotEligibleSql(asOf,company,snapshot.rows)},`
+      : Prisma.sql`${arEligibilitySql(userId,{company,asOf,historical,period:"overall",from:"1900-01-01",to:"9999-12-31"})},`
+    : Prisma.sql`WITH`;
   const contributions=metric==="sales"?sales:metric==="collection"?collection:metric==="purchases"?purchases:metric==="ap"?ap:metric==="stock"?stock:metric==="ar"?ar:Prisma.sql`${collection} UNION ALL ${purchases}`;
   const signed=metric==="comparison" ? Prisma.sql`CASE WHEN component='purchases' THEN -amount ELSE amount END` : Prisma.sql`amount`;
   return Prisma.sql`${eligibility} contributions AS MATERIALIZED (${contributions}), stats AS (
@@ -77,8 +86,11 @@ export function kpiSourcesQuery(userId:string,input:KpiSourceParams) {
       COALESCE((SELECT jsonb_agg(to_jsonb(page_rows)) FROM page_rows),'[]'::jsonb) AS rows FROM stats`;
 }
 
-export function sourceScopeDescription(input:KpiSourceParams) {
-  if(input.metric==="ar") return `Open receivables as of ${input.asOf}. This KPI includes older invoice dates; the selected period does not restrict invoice dates.`;
+export function sourceScopeDescription(input:KpiSourceParams,snapshot?:Pick<ArSnapshotRecord,"period"|"sourceFile"|"sheetName">|null) {
+  if(input.metric==="ar") {
+    if(snapshot) return `Monthly AR snapshot (${snapshot.period} · ${snapshot.sourceFile} · ${snapshot.sheetName}) as of ${input.asOf}. Includes unpaid and overdue invoices through ${input.asOf}.`;
+    return `Open receivables as of ${input.asOf}. This KPI includes older invoice dates; the selected period does not restrict invoice dates.`;
+  }
   if(input.metric==="ap") return `Currently open supplier invoices${input.period==="overall"?" across all invoice dates":" in the selected invoice-date period"}. These are current imported balances, not a historical payment ledger.`;
   if(input.metric==="stock") return `Latest available month-end snapshot on or before ${input.asOf}. The latest snapshot is selected across all companies before applying the company filter.`;
   if(input.metric==="comparison") return "Collections by paid date minus purchases by invoice date in the selected period. This is an invoice comparison, not cash balance.";

@@ -65,7 +65,7 @@ export interface PharmacyOverview {
   comparison?: { label: string; currentStart: string; currentEnd: string; previousStart: string; previousEnd: string };
   collection: { total: number; invoices: number; target: number | null; kpi: PharmaKpi };
   purchases: { total: number; invoices: number; target: number | null; kpi: PharmaKpi };
-  ar: { available: boolean; asOf: string; dataPeriod?: string | null; outstanding: number; overdue: number; openCount: number; limit: number | null; kpi: PharmaKpi };
+  ar: { available: boolean; asOf: string; dataPeriod?: string | null; snapshot?: { period: string; sourceFile: string; sheetName: string } | null; outstanding: number; overdue: number; openCount: number; limit: number | null; kpi: PharmaKpi };
   ap: { available: boolean; asOf: string; outstanding: number; overdue: number; openCount: number; limit: number | null; kpi: PharmaKpi };
   stock: { period?: string | null; asOf?: string; value: number; skus: number; stockout?: number; expiring90?: number; expiring180?: number };
   cash: { net: number; label: string };
