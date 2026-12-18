@@ -1,3 +1,4 @@
+import { apSnapshotCompanyScope, apSnapshotRelation, type ApSnapshot } from "@/lib/pharmacy-ap-snapshot";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
@@ -27,7 +28,7 @@ export function parseKpiSourceParams(params:URLSearchParams,now=new Date()) {
 }
 export type KpiSourceParams=ReturnType<typeof parseKpiSourceParams>;
 /** Same record eligibility and amount expressions as CEO Overview. Bound inputs only. */
-export function kpiSourcesQuery(userId:string,input:KpiSourceParams,snapshot?:ArSnapshotRecord|null) {
+export function kpiSourcesQuery(userId:string,input:KpiSourceParams,snapshot?:ArSnapshotRecord|null, apSnapshot?:ApSnapshot|null) {
   const {metric,company,start,end,asOf,historical,page,limit,period}=input;
   const sales=Prisma.sql`SELECT 'sales'::text AS component,source_file_name,source_sheet,
     COALESCE(amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
@@ -42,7 +43,11 @@ export function kpiSourcesQuery(userId:string,input:KpiSourceParams,snapshot?:Ar
     FROM purchase_invoice WHERE user_id=${userId} AND deleted_at IS NULL
       AND invoice_date>=${start} AND invoice_date<${end}
       ${companyWhere(Prisma.sql`COALESCE(NULLIF(trim(company_name),''),supplier_name)`,company)}`;
-  const ap=Prisma.sql`SELECT 'ap'::text AS component,source_file_name,source_sheet,
+  const ap=apSnapshot
+    ? Prisma.sql`SELECT 'ap'::text AS component, source_file_name, source_sheet,
+      amount::double precision AS amount, false AS unavailable, NULL::text AS stock_period
+      FROM ${apSnapshotRelation(apSnapshot.rows)} WHERE ${apSnapshotCompanyScope(company)}`
+    : Prisma.sql`SELECT 'ap'::text AS component,source_file_name,source_sheet,
     COALESCE(net_amount,amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
     FROM purchase_invoice WHERE user_id=${userId} AND deleted_at IS NULL
       AND status IN (${Prisma.join(OPEN_AP_STATUSES)})
@@ -91,6 +96,7 @@ export function sourceScopeDescription(input:KpiSourceParams,snapshot?:Pick<ArSn
     if(snapshot) return `Monthly AR snapshot (${snapshot.period} · ${snapshot.sourceFile} · ${snapshot.sheetName}) as of ${input.asOf}. Includes unpaid and overdue invoices through ${input.asOf}.`;
     return `Open receivables as of ${input.asOf}. This KPI includes older invoice dates; the selected period does not restrict invoice dates.`;
   }
+  if(input.metric==="ap" && snapshot) return `Monthly AP snapshot (${snapshot.period} · ${snapshot.sourceFile} · ${snapshot.sheetName}) as of ${input.asOf}. Uses gross Amount for unpaid and overdue invoices.`;
   if(input.metric==="ap") return `Currently open supplier invoices${input.period==="overall"?" across all invoice dates":" in the selected invoice-date period"}. These are current imported balances, not a historical payment ledger.`;
   if(input.metric==="stock") return `Latest available month-end snapshot on or before ${input.asOf}. The latest snapshot is selected across all companies before applying the company filter.`;
   if(input.metric==="comparison") return "Collections by paid date minus purchases by invoice date in the selected period. This is an invoice comparison, not cash balance.";

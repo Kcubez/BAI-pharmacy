@@ -1,4 +1,4 @@
-import { apSnapshotRelation, readApSnapshot } from "@/lib/pharmacy-ap-snapshot";
+import { apSnapshotCompanyScope, apSnapshotOverdue, apSnapshotRelation, readApSnapshot } from "@/lib/pharmacy-ap-snapshot";
 import { filterPayableSuppliers, payableQueueSearch } from "@/lib/pharmacy-payables-search";
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
 import { companyWhere } from "@/lib/pharmacy-company-sql";
@@ -86,13 +86,13 @@ export async function GET(req: NextRequest) {
       OR (status = 'paid' AND paid_date IS NULL)
     )`;
     const baseFilter = snapshot
-      ? Prisma.sql`TRUE ${companyWhere(Prisma.sql`company_name`, company)}`
+      ? apSnapshotCompanyScope(company)
       : historical
       ? Prisma.sql`${scope} AND invoice_date::date <= ${asOf}::date AND ${openAtCutoff}`
       : Prisma.sql`${scope} AND ${currentOpen}`;
     const searchFilter = payableQueueSearch(search);
     const amount = snapshot ? Prisma.sql`amount` : Prisma.sql`COALESCE(net_amount, amount, 0)`;
-    const overdue = snapshot ? Prisma.sql`(status = 'overdue')` : Prisma.sql`(${dueDate} < ${asOf}::date)`;
+    const overdue = snapshot ? apSnapshotOverdue : Prisma.sql`(${dueDate} < ${asOf}::date)`;
     const dueSoon = Prisma.sql`(${dueDate} >= ${asOf}::date AND ${dueDate} <= ${asOf}::date + 7)`;
     const discountAtRisk = Prisma.sql`CASE WHEN ${overdue}
       THEN COALESCE(in_time_disc_amt, CASE WHEN in_time_disc_rate IS NOT NULL THEN ${amount} * in_time_disc_rate ELSE 0 END)

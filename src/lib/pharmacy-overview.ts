@@ -1,7 +1,8 @@
 import companyMaster from "@/lib/pharmacy-company-master.json";
 import { RequestTiming } from "@/lib/request-timing";
 import { pharmacyCompanySchema, companyLabel } from "@/lib/pharmacy-company";
-import { pharmacyArAgingHref } from "@/lib/pharmacy-links";
+import { readApSnapshotSummary } from "@/lib/pharmacy-ap-snapshot";
+import { pharmacyArAgingHref, pharmacyPayablesSnapshotHref } from "@/lib/pharmacy-links";
 import { readArSnapshotSummary } from "@/lib/pharmacy-ar";
 import { comparisonRange, growthPercent, collectionPurchaseDifference } from "@/lib/pharmacy-calculations";
 import { auth } from "@/lib/auth";
@@ -90,7 +91,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
   const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
   if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
   const company = parsedCompany.data;
-  const cacheKey = `overview-v20:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `overview-v21:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await timing.measure("data", () => cached("pharmacy", session.user.id, cacheKey, 60, async () => timing.measure("db", async () => {
     const resolved = parsePeriodParams(req.nextUrl.searchParams);
     const { start, end } = resolvePeriodRange(resolved);
@@ -111,7 +112,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     const cfFrom = resolved.period === "custom" ? start : new Date(Date.UTC(chartEnd.getUTCFullYear(), chartEnd.getUTCMonth() - chartMonths + 1, 1));
     const cfUntil = resolved.period === "overall" ? now : end;
     // All independent reads start together; compact totals replace six reads.
-    const [totalsRows, target, salesCur, salesPrev, arLiveOpenRows, arSnapshotSummary, apOpenRows, cfCollectedRaw, cfPurchasedRaw, salesTrendRaw, arSources] = await Promise.all([
+    const [totalsRows, target, salesCur, salesPrev, arLiveOpenRows, arSnapshotSummary, apBalance, cfCollectedRaw, cfPurchasedRaw, salesTrendRaw, arSources] = await Promise.all([
       prisma.$queryRawTyped(pharmacyOverviewTotals(session.user.id, start, end, new Date(balanceCutoff.getTime() - (historical ? 1 : 0)), new Date(balanceCutoff.getTime() + 90 * DAY_MS), company)),
       company ? Promise.resolve(null) : prisma.periodTarget.findFirst({
         where: { userId: session.user.id, ...anchor },
@@ -120,7 +121,12 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
       prisma.$queryRawTyped(pharmacyCompanySales(session.user.id, comparison.previousStart, comparison.previousEnd, company)),
       prisma.$queryRawTyped(pharmacyOpenArSummary(balanceCutoff, session.user.id, OPEN_AR_STATUSES, historical, company)),
       readArSnapshotSummary(session.user.id, balanceAsOf, company),
-      prisma.$queryRawTyped(pharmacyOpenApSummary(now, session.user.id, OPEN_AP_STATUSES, start, end, resolved.period === "overall", company)),
+      readApSnapshotSummary(session.user.id, balanceAsOf, company).then(async snapshot => ({
+        snapshot: snapshot?.snapshot ?? null,
+        totals: snapshot ? snapshot.totals : (await prisma.$queryRawTyped(
+          pharmacyOpenApSummary(now, session.user.id, OPEN_AP_STATUSES, start, end, resolved.period === "overall", company)
+        ))[0],
+      })),
       prisma.$queryRawTyped(pharmacyMonthlyCollections(session.user.id, cfFrom, cfUntil, company)),
       prisma.$queryRawTyped(pharmacyMonthlyPurchases(session.user.id, cfFrom, cfUntil, company)),
       prisma.$queryRawTyped(pharmacyMonthlySales(session.user.id, start, end, company)),
@@ -150,7 +156,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     const arOutstanding = arOpenRows.reduce((sum, row) => sum + Number(row.outstanding), 0);
     const arOverdue = arOpenRows.reduce((sum, row) => sum + Number(row.overdue), 0);
     const arOpenCount = arOpenRows.reduce((sum, row) => sum + Number(row.invoices), 0);
-    const apOpen = apOpenRows[0];
+    const apOpen = apBalance.totals;
     const apOutstanding = Number(apOpen?.outstanding ?? 0);
     const apOverdue = Number(apOpen?.overdue ?? 0);
     const apOpenCount = Number(apOpen?.invoices ?? 0);
@@ -240,7 +246,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
       alerts.push({ title: `Overdue AR ${Math.round(arOverdue).toLocaleString()}`, detail: `${arOpenCount} open invoices need collection review.`, tone: "amber", action: { label: "Open priority queue", href: arAgingHref } });
     }
     if (apAvailable && apOverdue > 0) {
-      alerts.push({ title: `Overdue AP ${Math.round(apOverdue).toLocaleString()}`, detail: "Review payment priority before discounts are lost.", tone: "amber", action: { label: "Review payables", href: "/pharmacy/payables" } });
+      alerts.push({ title: `Overdue AP ${Math.round(apOverdue).toLocaleString()}`, detail: "Review payment priority before discounts are lost.", tone: "amber", action: { label: "Review payables", href: apBalance.snapshot ? pharmacyPayablesSnapshotHref(company, balanceAsOf) : "/pharmacy/payables" } });
     }
     if (stockoutCount > 0) {
       alerts.push({ title: `Stock-out SKUs: ${stockoutCount}`, detail: "Review suggested quantities and create a replenishment plan.", tone: "red", action: { label: "Open stock-outs", href: "/pharmacy/inventory?inv-tab=stockout" } });
@@ -271,7 +277,8 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
         limit: t.arLimit, kpi: limitKpi(arOverdue, t.arLimit),
       },
       ap: {
-        available: apAvailable, asOf: now.toISOString().slice(0, 10),
+        available: apAvailable, asOf: apBalance.snapshot ? balanceAsOf : now.toISOString().slice(0, 10),
+        snapshot: apBalance.snapshot,
         outstanding: apOutstanding, overdue: apOverdue, openCount: apOpenCount,
         limit: t.apLimit, kpi: limitKpi(apOverdue, t.apLimit),
       },

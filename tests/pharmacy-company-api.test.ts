@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), raw: vi.fn(), queryRaw: vi.fn(), target: vi.fn(), cached: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
-vi.mock("@/lib/prisma", () => ({ prisma: { $queryRawTyped: mocks.raw, $queryRaw: mocks.queryRaw, periodTarget: { findFirst: mocks.target }, receivable: { groupBy: async () => [] } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { $queryRawTyped: mocks.raw, $queryRaw: mocks.queryRaw, purchasePayableSnapshot: { findFirst: async () => null }, periodTarget: { findFirst: mocks.target }, receivable: { groupBy: async () => [] } } }));
 vi.mock("@/lib/upstash", () => ({ cached: mocks.cached }));
 vi.mock("@/generated/prisma/sql", () => Object.fromEntries([
   "pharmacyCompanies", "pharmacyCompanySales", "pharmacySalesAnalysis", "pharmacyOverviewTotals", "pharmacyOpenArSummary", "pharmacyOpenApSummary", "pharmacyMonthlyCollections", "pharmacyMonthlyPurchases", "pharmacyMonthlySales",

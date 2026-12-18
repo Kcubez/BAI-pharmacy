@@ -10,7 +10,7 @@ import { PharmacyOrderPlanner } from "@/components/pharmacy-order-planner";
 import { PharmacySupplierSettlements } from "@/components/pharmacy-supplier-settlements";
 import { usePharmacyAsOf } from "@/hooks/use-pharmacy-as-of";
 import { companyLabel } from "@/lib/pharmacy-company";
-import { pharmacyArAgingHref } from "@/lib/pharmacy-links";
+import { pharmacyArAgingHref, pharmacyPayablesSnapshotHref } from "@/lib/pharmacy-links";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -390,10 +390,15 @@ function OperationalAlerts({ alerts, company = "", arAsOf }: { company?: string;
   );
 }
 
-function supportsCompany(link: string) { return ["/pharmacy", "/pharmacy/sales", "/pharmacy/ar"].includes(link.split("?")[0]); }
+function supportsCompany(link: string) {
+  const [path, query] = link.split("?");
+  return ["/pharmacy", "/pharmacy/sales", "/pharmacy/ar"].includes(path)
+    || (path === "/pharmacy/payables" && new URLSearchParams(query).has("asOf"));
+}
 function companyDetailsLink(link: string, company: string, arAsOf?: string) {
   if (!supportsCompany(link)) return link;
   const url = new URL(link, window.location.origin);
+  if (url.pathname === "/pharmacy/payables") return link;
   if (url.pathname === "/pharmacy/ar") {
     if (!url.searchParams.has("period")) url.searchParams.set("period", "overall");
     if (!url.searchParams.has("asOf") && arAsOf) url.searchParams.set("asOf", arAsOf);
@@ -497,9 +502,9 @@ function OverviewView() {
               statusTone={d.ar.available === false ? "muted" : d.ar.kpi.tone === "emerald" ? "good" : d.ar.kpi.tone === "red" ? "bad" : "muted"}
               emptyState={d.ar.available === false ? { asOf: d.ar.asOf, description: "ဒီရက်အထိ ရရန်ကျန်ငွေတွက်ဖို့ ငွေရှင်းမှတ်တမ်း လိုအပ်ပါတယ်။", href: pharmacyArAgingHref(companyFilter.company, d.ar.asOf), actionLabel: "View customer invoices" } : undefined}
               icon={Users} progressPercent={d.ar.available === false ? 0 : d.ar.kpi.progress} accent={CARD_ACCENTS.amber} />
-            <ServiceKpiCard reportLink={reportLink("/pharmacy/payables", "View Supplier Payables")} sourceAction={sourceAction("ap")} title="AP Outstanding" value={mmk(d.ap.outstanding)}
+            <ServiceKpiCard reportLink={d.ap.snapshot ? { href: pharmacyPayablesSnapshotHref(companyFilter.company, d.ap.asOf), label: "View Supplier Payables" } : reportLink("/pharmacy/payables", "View Supplier Payables")} sourceAction={sourceAction("ap")} title="AP Outstanding" value={mmk(d.ap.outstanding)}
               target={d.ap.limit != null ? `${mmk(d.ap.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
-              expected={`Overdue ${mmk(d.ap.overdue)}\n${mmk(d.ap.openCount)} open invoices · selected invoice period`} status={d.ap.kpi.status}
+              expected={`Overdue ${mmk(d.ap.overdue)}\n${mmk(d.ap.openCount)} open invoices · ${d.ap.snapshot ? `snapshot: ${d.ap.snapshot.period}` : "selected invoice period"}`} status={d.ap.kpi.status}
               statusTone={d.ap.kpi.tone === "emerald" ? "good" : d.ap.kpi.tone === "red" ? "bad" : "muted"}
               icon={Truck} progressPercent={d.ap.kpi.progress} accent={CARD_ACCENTS.orange} />
             <ServiceKpiCard reportLink={reportLink("/pharmacy/inventory", "View Inventory")} sourceAction={sourceAction("stock")} title={d.stock.period ? `Stock Value · ${d.stock.period}` : "Stock Value"} value={mmk(d.stock.value)} target={`${d.stock.skus} SKUs`}
