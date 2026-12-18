@@ -14,6 +14,8 @@ type SnapshotReceivable = {
   returnAmount: number | null;
   saleType: string | null;
   paymentStatus: string | null;
+  bank: string | null;
+  salesperson: string | null;
 };
 
 export function arSnapshotPeriod(asOf: string) {
@@ -41,4 +43,21 @@ export function arSnapshotReturnRows(rows: Pick<SnapshotReceivable, "companyName
   return rows.flatMap(({ companyName, returnAmount }) =>
     returnAmount != null && returnAmount !== 0 ? [{ company_name: companyName, return_amount: returnAmount }] : [],
   );
+}
+
+export function arSnapshotCollectionRows(
+  rows: Pick<SnapshotReceivable, "companyName" | "bank" | "salesperson" | "paidDate" | "netAmount" | "amount">[],
+) {
+  return rows.flatMap(row => {
+    if (!row.paidDate) return [];
+    const amount = row.netAmount ?? row.amount;
+    if (amount == null || !Number.isFinite(amount)) return [];
+    return [{
+      company_name: row.companyName,
+      bank: row.bank,
+      salesperson: row.salesperson,
+      paid_date: row.paidDate.toISOString().slice(0, 10),
+      amount,
+    }];
+  });
 }

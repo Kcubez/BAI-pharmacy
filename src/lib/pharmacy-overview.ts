@@ -2,6 +2,7 @@ import companyMaster from "@/lib/pharmacy-company-master.json";
 import { RequestTiming } from "@/lib/request-timing";
 import { pharmacyCompanySchema, companyLabel } from "@/lib/pharmacy-company";
 import { readApSnapshotSummary } from "@/lib/pharmacy-ap-snapshot";
+import { readOverviewCollections } from "@/lib/pharmacy-ar-collections";
 import { pharmacyArAgingHref, pharmacyPayablesSnapshotHref } from "@/lib/pharmacy-links";
 import { readArSnapshotSummary } from "@/lib/pharmacy-ar";
 import { comparisonRange, growthPercent, collectionPurchaseDifference } from "@/lib/pharmacy-calculations";
@@ -91,7 +92,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
   const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
   if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
   const company = parsedCompany.data;
-  const cacheKey = `overview-v21:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `overview-v22:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await timing.measure("data", () => cached("pharmacy", session.user.id, cacheKey, 60, async () => timing.measure("db", async () => {
     const resolved = parsePeriodParams(req.nextUrl.searchParams);
     const { start, end } = resolvePeriodRange(resolved);
@@ -112,7 +113,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     const cfFrom = resolved.period === "custom" ? start : new Date(Date.UTC(chartEnd.getUTCFullYear(), chartEnd.getUTCMonth() - chartMonths + 1, 1));
     const cfUntil = resolved.period === "overall" ? now : end;
     // All independent reads start together; compact totals replace six reads.
-    const [totalsRows, target, salesCur, salesPrev, arLiveOpenRows, arSnapshotSummary, apBalance, cfCollectedRaw, cfPurchasedRaw, salesTrendRaw, arSources] = await Promise.all([
+    const [totalsRows, target, salesCur, salesPrev, arLiveOpenRows, arSnapshotSummary, overviewCollections, apBalance, cfCollectedRaw, cfPurchasedRaw, salesTrendRaw, arSources] = await Promise.all([
       prisma.$queryRawTyped(pharmacyOverviewTotals(session.user.id, start, end, new Date(balanceCutoff.getTime() - (historical ? 1 : 0)), new Date(balanceCutoff.getTime() + 90 * DAY_MS), company)),
       company ? Promise.resolve(null) : prisma.periodTarget.findFirst({
         where: { userId: session.user.id, ...anchor },
@@ -121,6 +122,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
       prisma.$queryRawTyped(pharmacyCompanySales(session.user.id, comparison.previousStart, comparison.previousEnd, company)),
       prisma.$queryRawTyped(pharmacyOpenArSummary(balanceCutoff, session.user.id, OPEN_AR_STATUSES, historical, company)),
       readArSnapshotSummary(session.user.id, balanceAsOf, company),
+      readOverviewCollections(session.user.id, start, end, cfFrom, cfUntil, company),
       readApSnapshotSummary(session.user.id, balanceAsOf, company).then(async snapshot => ({
         snapshot: snapshot?.snapshot ?? null,
         totals: snapshot ? snapshot.totals : (await prisma.$queryRawTyped(
@@ -145,9 +147,10 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     }).filter(row => row.month >= 0).sort((a, b) => b.rank - a.rank)[0];
     const arDataPeriod = arSource ? `${arSource.year || "Unknown year"}-${String(arSource.month + 1).padStart(2, "0")}` : null;
     const totals = totalsRows[0];
-    const bankRows = bankRowsSchema.parse(totals?.collectionByBank ?? []);
+    const bankRows = bankRowsSchema.parse(overviewCollections ? overviewCollections.collectionByBank : (totals?.collectionByBank ?? []));
     const salesTotal = totals?.sales ?? 0;
-    const collectionTotal = totals?.collected ?? 0;
+    const collectionTotal = overviewCollections ? overviewCollections.collected : (totals?.collected ?? 0);
+    const collectionInvoices = overviewCollections ? overviewCollections.invoices : (totals?.collectionInvoices ?? 0);
     const purchasesTotal = totals?.purchased ?? 0;
     const stockValue = totals?.stockValue ?? 0;
     const stockSkus = totals?.stockSkus ?? 0;
@@ -198,7 +201,9 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
 
     // 6-month cashflow (collection vs purchases by calendar month) —
     // aggregated in Postgres, not 60k rows over the pooler.
-    const cfCollectedMap = new Map(cfCollectedRaw.map((r) => [r.month, Number(r.total)]));
+    const cfCollectedMap = new Map(
+      (overviewCollections ? overviewCollections.monthly : cfCollectedRaw).map((r) => [r.month, Number(r.total)]),
+    );
     const cfPurchasedMap = new Map(cfPurchasedRaw.map((r) => [r.month, Number(r.total)]));
     const cfMap = new Map<string, { collection: number; purchases: number }>();
     for (let i = chartMonths - 1; i >= 0; i--) {
@@ -213,7 +218,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     // Expiry lots have no historical inventory snapshot date; current lots cannot
     // establish which lots were held at a historical cutoff.
     const expiring90 = historical ? 0 : (totals?.expiring90 ?? 0);
-    const hasData = (totals?.salesLines ?? 0) > 0 || (totals?.collectionInvoices ?? 0) > 0
+    const hasData = (totals?.salesLines ?? 0) > 0 || collectionInvoices > 0
       || (totals?.purchaseInvoices ?? 0) > 0 || stockSkus > 0
       || arOpenCount > 0 || apOpenCount > 0 || !arAvailable || !apAvailable || expiring90 > 0;
 
@@ -268,7 +273,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
       ratio,
       targets: t,
       sales: { total: salesTotal, lines: (totals?.salesLines ?? 0), target: t.sales, kpi: trackKpi(salesTotal, t.sales, ratio, showPacing), momPct },
-      collection: { total: collectionTotal, invoices: totals?.collectionInvoices ?? 0, target: t.collection, kpi: trackKpi(collectionTotal, t.collection, ratio, showPacing) },
+      collection: { total: collectionTotal, invoices: collectionInvoices, target: t.collection, kpi: trackKpi(collectionTotal, t.collection, ratio, showPacing) },
       purchases: { total: purchasesTotal, invoices: totals?.purchaseInvoices ?? 0, target: t.expense, kpi: limitKpi(purchasesTotal, t.expense) },
       ar: {
         available: arAvailable, asOf: balanceAsOf, dataPeriod: arSnapshotSummary ? arSnapshotSummary.snapshot.period : arDataPeriod,

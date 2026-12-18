@@ -1,4 +1,5 @@
 import { apSnapshotCompanyScope, apSnapshotRelation, type ApSnapshot } from "@/lib/pharmacy-ap-snapshot";
+import { collectionKpiSourcesSql } from "@/lib/pharmacy-ar-collections";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
@@ -34,10 +35,7 @@ export function kpiSourcesQuery(userId:string,input:KpiSourceParams,snapshot?:Ar
     COALESCE(amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
     FROM sales_line s WHERE user_id=${userId} AND deleted_at IS NULL
       AND sale_date>=${start} AND sale_date<${end} ${companyWhere(salesCompanySql(),company,true)}`;
-  const collection=Prisma.sql`SELECT 'collection'::text AS component,source_file_name,source_sheet,
-    COALESCE(net_amount,amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
-    FROM receivable WHERE user_id=${userId} AND deleted_at IS NULL
-      AND paid_date>=${start} AND paid_date<${end} ${companyWhere(Prisma.sql`company_name`,company)}`;
+  const collection=collectionKpiSourcesSql(userId,start,end,company);
   const purchases=Prisma.sql`SELECT 'purchases'::text AS component,source_file_name,source_sheet,
     COALESCE(net_amount,amount,0)::double precision AS amount,false AS unavailable,NULL::text AS stock_period
     FROM purchase_invoice WHERE user_id=${userId} AND deleted_at IS NULL

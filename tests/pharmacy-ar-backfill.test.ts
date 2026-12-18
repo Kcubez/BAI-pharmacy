@@ -30,10 +30,33 @@ it.skipIf(!existsSync(source))("backfills the three reporting months and their r
   expect(db.receivable.updateMany).not.toHaveBeenCalled();
   expect(db.receivableSnapshot.upsert).toHaveBeenCalledTimes(3);
   const calls = db.receivableSnapshot.upsert.mock.calls.map(([args]) => args.create);
-  for (const [period, amount] of [["2026-06", 3390994], ["2026-07", 2141700], ["2026-08", 6852045.9]] as const) {
+  for (const [period, returns, collections, paidRows] of [
+    ["2026-06", 3390994, 1159458734.97, 1570],
+    ["2026-07", 2141700, 1366431538.37, 1838],
+    ["2026-08", 6852045.9, 1250005871.74, 1734],
+  ] as const) {
     const snapshot = calls.find(row => row.period === period);
     expect(snapshot.userId).toBe("owner");
-    expect(snapshot.rows.returns.reduce((sum: number, row: { return_amount: number }) => sum + row.return_amount, 0)).toBeCloseTo(amount, 2);
+    expect(snapshot.rows.returns.reduce((sum: number, row: { return_amount: number }) => sum + row.return_amount, 0)).toBeCloseTo(returns, 2);
+    expect(snapshot.rows.collections).toHaveLength(paidRows);
+    expect(snapshot.rows.collections.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0)).toBeCloseTo(collections, 2);
+  }
+});
+
+const sepOctNovSource = "data-files/new data files/Sep Oct Nov Receivable 2026.xlsx";
+it.skipIf(!existsSync(sepOctNovSource))("stores monthly collections for Sep, Oct and Nov during backfill when Dec is active", async () => {
+  db.receivable.findMany.mockResolvedValue([{ sourceSheet: "Dec", sourceFileName: "Dec receivable.xlsx", invoiceDate: new Date("2026-12-01") }]);
+  const { summaries } = await importPharmacyWorkbookWithHistory("owner", readFileSync(sepOctNovSource), "Sep Oct Nov Receivable 2026.xlsx", opts);
+  expect(summaries.map(sheet => sheet.snapshotPeriod).sort()).toEqual(["2026-09", "2026-10", "2026-11"]);
+  const calls = db.receivableSnapshot.upsert.mock.calls.map(([args]) => args.create);
+  for (const [period, collections, paidRows] of [
+    ["2026-09", 1464428529.69, 1946],
+    ["2026-10", 1273537588.0, 1898],
+    ["2026-11", 1341064280.0, 1846],
+  ] as const) {
+    const snapshot = calls.find(row => row.period === period);
+    expect(snapshot.rows.collections).toHaveLength(paidRows);
+    expect(snapshot.rows.collections.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0)).toBeCloseTo(collections, 2);
   }
 });
 

@@ -1,4 +1,5 @@
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
+import { readTeamCollected } from "@/lib/pharmacy-ar-collections";
 import { auth } from "@/lib/auth";
 import { pharmacyTeamCollected, pharmacyTeamOutstanding, pharmacyTeamAreas } from "@/generated/prisma/sql";
 import { prisma } from "@/lib/prisma";
@@ -18,14 +19,16 @@ export async function GET(req: NextRequest) {
   const company = companyResult.data;
   const resolved = parsePeriodParams(req.nextUrl.searchParams);
   const { start, end } = resolvePeriodRange(resolved);
-  const cacheKey = `team-company-v1:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `team-company-v2:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
     const now = new Date();
-    const [paid, open, areaSales] = await Promise.all([
+    const [paidLive, paidSnapshots, open, areaSales] = await Promise.all([
       prisma.$queryRawTyped(pharmacyTeamCollected(session.user.id, start, end, company)),
+      readTeamCollected(session.user.id, start, end, company),
       prisma.$queryRawTyped(pharmacyTeamOutstanding(now, session.user.id, OPEN_AR_STATUSES, company)),
       prisma.$queryRawTyped(pharmacyTeamAreas(session.user.id, start, end, company)),
     ]);
+    const paid = paidSnapshots ?? paidLive;
 
     const byPerson = new Map<string, { collected: number; paidCount: number; outstanding: number; overdue: number; openCount: number }>();
     for (const row of paid) byPerson.set(row.salesperson ?? "Unknown", { collected: Number(row.collected), paidCount: Number(row.paidCount), outstanding: 0, overdue: 0, openCount: 0 });

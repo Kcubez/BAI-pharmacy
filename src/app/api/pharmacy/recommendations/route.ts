@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   }
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-  const { data, hit } = await cached("pharmacy", session.user.id, `recommendations-v7:${req.nextUrl.searchParams.toString()}`, 60, async () => {
+  const { data, hit } = await cached("pharmacy", session.user.id, `recommendations-v8:${req.nextUrl.searchParams.toString()}`, 60, async () => {
   const heuristic: PharmaRecommendation[] = (overview.alerts ?? []).map(alert => ({
     title: alert.title, detail: alert.detail, link: alert.action?.href ?? "/pharmacy",
     priority: alert.tone === "red" ? "high" : alert.tone === "amber" ? "medium" : "low",
