@@ -1,6 +1,7 @@
 import companyMaster from "@/lib/pharmacy-company-master.json";
 import { RequestTiming } from "@/lib/request-timing";
 import { pharmacyCompanySchema, companyLabel } from "@/lib/pharmacy-company";
+import { pharmacyArAgingHref } from "@/lib/pharmacy-links";
 import { comparisonRange, growthPercent, collectionPurchaseDifference } from "@/lib/pharmacy-calculations";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -88,7 +89,7 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
   const parsedCompany = pharmacyCompanySchema.safeParse(req.nextUrl.searchParams.get("company") ?? "");
   if (!parsedCompany.success) return NextResponse.json({ message: "Invalid company filter" }, { status: 400 });
   const company = parsedCompany.data;
-  const cacheKey = `overview-v18:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `overview-v19:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await timing.measure("data", () => cached("pharmacy", session.user.id, cacheKey, 60, async () => timing.measure("db", async () => {
     const resolved = parsePeriodParams(req.nextUrl.searchParams);
     const { start, end } = resolvePeriodRange(resolved);
@@ -228,11 +229,12 @@ export async function getPharmacyOverviewResponse(req: NextRequest) {
     if (salesKpiNow.status === "Below Target") {
       alerts.push({ title: "Sales target risk", detail: `Expected ${salesKpiNow.expected?.toLocaleString()} — လက်ရှိ ${Math.round(salesTotal).toLocaleString()}`, tone: "amber", action: { label: "Review sales", href: "/pharmacy/sales" } });
     }
+    const arAgingHref = pharmacyArAgingHref(company, balanceAsOf);
     if (collectionKpiNow.status === "Below Target") {
-      alerts.push({ title: "Collection target risk", detail: `Expected ${collectionKpiNow.expected?.toLocaleString()} — လက်ရှိ ${Math.round(collectionTotal).toLocaleString()}`, tone: "amber", action: { label: "Review AR", href: "/pharmacy/ar" } });
+      alerts.push({ title: "Collection target risk", detail: `Expected ${collectionKpiNow.expected?.toLocaleString()} — လက်ရှိ ${Math.round(collectionTotal).toLocaleString()}`, tone: "amber", action: { label: "Review AR", href: arAgingHref } });
     }
     if (arAvailable && arOverdue > 0) {
-      alerts.push({ title: `Overdue AR ${Math.round(arOverdue).toLocaleString()}`, detail: `${arOpenCount} open invoices need collection review.`, tone: "amber", action: { label: "Open priority queue", href: "/pharmacy/ar" } });
+      alerts.push({ title: `Overdue AR ${Math.round(arOverdue).toLocaleString()}`, detail: `${arOpenCount} open invoices need collection review.`, tone: "amber", action: { label: "Open priority queue", href: arAgingHref } });
     }
     if (apAvailable && apOverdue > 0) {
       alerts.push({ title: `Overdue AP ${Math.round(apOverdue).toLocaleString()}`, detail: "Review payment priority before discounts are lost.", tone: "amber", action: { label: "Review payables", href: "/pharmacy/payables" } });

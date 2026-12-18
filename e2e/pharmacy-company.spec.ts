@@ -481,6 +481,8 @@ test("opens the report from the KPI card and keeps the current filters", async (
   await page.goto("/pharmacy?period=month&year=2026&month=8&company=zifam");
   const report = page.getByRole("link", { name: "View Sales Analysis", exact: true });
   await expect(report).toHaveAttribute("href", "/pharmacy/sales?period=month&year=2026&month=8&company=zifam");
+  await expect(page.getByRole("link", { name: "View AR Aging", exact: true })).toHaveAttribute("href", "/pharmacy/ar?period=overall&asOf=2026-08-31&company=zifam");
+  await expect(page.getByRole("link", { name: "View AR & Collection", exact: true })).toHaveAttribute("href", "/pharmacy/ar?period=overall&asOf=2026-08-31&company=zifam");
   await expect(page.getByRole("link", { name: "View comparison", exact: true })).toHaveAttribute("href", /#collections-vs-purchases$/);
   await report.click();
   await expect(page.getByRole("heading", { name: "Sales Analysis", exact: true })).toBeVisible();

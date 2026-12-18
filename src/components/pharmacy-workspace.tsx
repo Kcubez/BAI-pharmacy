@@ -10,6 +10,7 @@ import { PharmacyOrderPlanner } from "@/components/pharmacy-order-planner";
 import { PharmacySupplierSettlements } from "@/components/pharmacy-supplier-settlements";
 import { usePharmacyAsOf } from "@/hooks/use-pharmacy-as-of";
 import { companyLabel } from "@/lib/pharmacy-company";
+import { pharmacyArAgingHref } from "@/lib/pharmacy-links";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -272,7 +273,7 @@ function PharmaTargetsDialog({
   );
 }
 
-function PharmaSuggestions({ periodKey, enabled = true, company = "" }: { periodKey?: string; enabled?: boolean; company?: string }) {
+function PharmaSuggestions({ periodKey, enabled = true, company = "", arAsOf }: { periodKey?: string; enabled?: boolean; company?: string; arAsOf?: string }) {
   const router = useRouter();
   const [visible, setVisible] = useState(true);
   const rec = usePharmacyRecommendations(periodKey, enabled, company);
@@ -322,7 +323,7 @@ function PharmaSuggestions({ periodKey, enabled = true, company = "" }: { period
                   </div>
                   <div className="mt-3.5 flex justify-start">
                     <button
-                      onClick={() => router.push(companyDetailsLink(r.link, company))}
+                      onClick={() => router.push(companyDetailsLink(r.link, company, arAsOf))}
                       className={`${
                         isAlert
                           ? 'bg-amber-600 hover:bg-amber-700 text-white'
@@ -342,7 +343,7 @@ function PharmaSuggestions({ periodKey, enabled = true, company = "" }: { period
   );
 }
 
-function OperationalAlerts({ alerts, company = "" }: { company?: string; alerts: NonNullable<import("@/hooks/use-pharmacy").PharmacyOverview["alerts"]> }) {
+function OperationalAlerts({ alerts, company = "", arAsOf }: { company?: string; arAsOf?: string; alerts: NonNullable<import("@/hooks/use-pharmacy").PharmacyOverview["alerts"]> }) {
   const router = useRouter();
   const requiresAttention = alerts.some((alert) => alert.tone !== "emerald");
 
@@ -376,7 +377,7 @@ function OperationalAlerts({ alerts, company = "" }: { company?: string; alerts:
                   <Badge variant={alert.tone === "red" ? "destructive" : "outline"}>{label}</Badge>
                 </div>
                 <AlertDescription>{alert.detail}</AlertDescription>
-                <Button variant="link" size="sm" onClick={() => router.push(companyDetailsLink(action.href, company))} className="mt-1.5 -ml-2">
+                <Button variant="link" size="sm" onClick={() => router.push(companyDetailsLink(action.href, company, arAsOf))} className="mt-1.5 -ml-2">
                   {company && !supportsCompany(action.href) ? "View all company records" : action.label}
                   <ArrowUpRight data-icon="inline-end" />
                 </Button>
@@ -389,10 +390,16 @@ function OperationalAlerts({ alerts, company = "" }: { company?: string; alerts:
   );
 }
 
-function supportsCompany(link: string) { return ["/pharmacy", "/pharmacy/sales"].includes(link.split("?")[0]); }
-function companyDetailsLink(link: string, company: string) {
+function supportsCompany(link: string) { return ["/pharmacy", "/pharmacy/sales", "/pharmacy/ar"].includes(link.split("?")[0]); }
+function companyDetailsLink(link: string, company: string, arAsOf?: string) {
   if (!supportsCompany(link)) return link;
   const url = new URL(link, window.location.origin);
+  if (url.pathname === "/pharmacy/ar") {
+    if (!url.searchParams.has("period")) url.searchParams.set("period", "overall");
+    if (!url.searchParams.has("asOf") && arAsOf) url.searchParams.set("asOf", arAsOf);
+    url.searchParams.set("company", company);
+    return `${url.pathname}?${url.searchParams}`;
+  }
   const current = new URLSearchParams(window.location.search);
   for (const key of ["period", "year", "month", "day", "from", "to"]) if (current.has(key)) url.searchParams.set(key, current.get(key)!);
   url.searchParams.set("company", company);
@@ -473,7 +480,7 @@ function OverviewView() {
               expected={d.sales.kpi.expected != null ? `Expected: ${mmk(d.sales.kpi.expected)} · ${d.sales.lines} lines` : `${d.sales.lines} lines`}
               status={d.sales.kpi.status} statusTone={d.sales.kpi.tone === "emerald" ? "good" : d.sales.kpi.tone === "red" ? "bad" : "muted"}
               icon={TrendingUp} progressPercent={d.sales.kpi.progress} markerPercent={d.ratio * 100} accent={CARD_ACCENTS.sky} />
-            <ServiceKpiCard reportLink={reportLink("/pharmacy/ar", "View AR & Collection")} sourceAction={sourceAction("collection")} title="Collection" value={mmk(d.collection.total)}
+            <ServiceKpiCard reportLink={{ href: pharmacyArAgingHref(companyFilter.company, d.ar.asOf), label: "View AR & Collection" }} sourceAction={sourceAction("collection")} title="Collection" value={mmk(d.collection.total)}
               target={d.collection.target ? `${mmk(d.collection.target)} MMK` : companyFilter.company ? "Company target unavailable" : "No target"}
               expected={d.collection.kpi.expected != null ? `Expected: ${mmk(d.collection.kpi.expected)} · ${d.collection.invoices} paid` : `${d.collection.invoices} invoices paid`}
               status={d.collection.kpi.status} statusTone={d.collection.kpi.tone === "emerald" ? "good" : d.collection.kpi.tone === "red" ? "bad" : "muted"}
@@ -483,12 +490,12 @@ function OverviewView() {
               expected={`${d.purchases.invoices} invoices`} status={d.purchases.kpi.status}
               statusTone={d.purchases.kpi.tone === "emerald" ? "good" : d.purchases.kpi.tone === "red" ? "bad" : "muted"}
               icon={ReceiptText} progressPercent={d.purchases.kpi.progress} accent={CARD_ACCENTS.red} />
-            <ServiceKpiCard reportLink={reportLink("/pharmacy/ar", "View AR Aging")} sourceAction={sourceAction("ar")} title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)}
+            <ServiceKpiCard reportLink={{ href: pharmacyArAgingHref(companyFilter.company, d.ar.asOf), label: "View AR Aging" }} sourceAction={sourceAction("ar")} title={d.ar.available === false ? "AR Outstanding" : `AR Outstanding · ${d.ar.asOf}`} value={d.ar.available === false ? "—" : mmk(d.ar.outstanding)}
               target={d.ar.limit != null ? `${mmk(d.ar.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
               expected={d.ar.available === false ? "Historical balance unavailable\nPayment dates or invoice dates missing" : `Overdue ${mmk(d.ar.overdue)}\n${mmk(d.ar.openCount)} open invoices${d.ar.dataPeriod ? ` · latest source: ${d.ar.dataPeriod}` : ""}`}
               status={d.ar.available === false ? "Unavailable" : d.ar.kpi.status}
               statusTone={d.ar.available === false ? "muted" : d.ar.kpi.tone === "emerald" ? "good" : d.ar.kpi.tone === "red" ? "bad" : "muted"}
-              emptyState={d.ar.available === false ? { asOf: d.ar.asOf, description: "ဒီရက်အထိ ရရန်ကျန်ငွေတွက်ဖို့ ငွေရှင်းမှတ်တမ်း လိုအပ်ပါတယ်။", href: "/pharmacy/ar", actionLabel: "View customer invoices" } : undefined}
+              emptyState={d.ar.available === false ? { asOf: d.ar.asOf, description: "ဒီရက်အထိ ရရန်ကျန်ငွေတွက်ဖို့ ငွေရှင်းမှတ်တမ်း လိုအပ်ပါတယ်။", href: pharmacyArAgingHref(companyFilter.company, d.ar.asOf), actionLabel: "View customer invoices" } : undefined}
               icon={Users} progressPercent={d.ar.available === false ? 0 : d.ar.kpi.progress} accent={CARD_ACCENTS.amber} />
             <ServiceKpiCard reportLink={reportLink("/pharmacy/payables", "View Supplier Payables")} sourceAction={sourceAction("ap")} title="AP Outstanding" value={mmk(d.ap.outstanding)}
               target={d.ap.limit != null ? `${mmk(d.ap.limit)} MMK` : companyFilter.company ? "Company limit unavailable" : "No limit"}
@@ -503,8 +510,8 @@ function OverviewView() {
               expected="Invoice comparison · not cash balance" status={d.cash.net >= 0 ? "Positive" : "Negative"}
               statusTone={d.cash.net >= 0 ? "good" : "bad"} icon={DollarSign} accent={CARD_ACCENTS.indigo} />
           </FadeIn>
-          {d.hasData && d.alerts && d.alerts.length > 0 && <OperationalAlerts alerts={d.alerts} company={companyFilter.company} />}
-          {d.hasData && <PharmaSuggestions periodKey={periodKey} enabled={filter.isReady && companyFilter.isReady} company={companyFilter.company} />}
+          {d.hasData && d.alerts && d.alerts.length > 0 && <OperationalAlerts alerts={d.alerts} company={companyFilter.company} arAsOf={d.ar.asOf} />}
+          {d.hasData && <PharmaSuggestions periodKey={periodKey} enabled={filter.isReady && companyFilter.isReady} company={companyFilter.company} arAsOf={d.ar.asOf} />}
           <div className="grid min-w-0 gap-6 xl:grid-cols-2">
           {(d.companyHealth ?? []).length > 0 && (
             <section className="min-w-0 bg-card border-2 border-slate-300 dark:border-slate-800 p-6 rounded-xl shadow-sm">
