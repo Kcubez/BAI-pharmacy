@@ -66,6 +66,7 @@ export async function DELETE(req: NextRequest) {
     if (scope === "purchase" || scope === "all") {
       await wipe("purchaseOrders", () => tx.purchaseOrder.updateMany({ where: { userId, ...notDeleted }, data }));
       await wipe("purchaseInvoices", () => tx.purchaseInvoice.updateMany({ where: { userId, ...notDeleted }, data }));
+      await tx.purchasePayableSnapshot.updateMany({ where: { userId, deletedAt: null }, data: { deletedAt: data.deletedAt } });
     }
     if (scope === "sales" || scope === "all") {
       await wipe("salesLines", () => tx.salesLine.updateMany({ where: { userId, ...notDeleted }, data }));

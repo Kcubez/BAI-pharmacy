@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const mocks=vi.hoisted(()=>({session:vi.fn(),raw:vi.fn(),typed:vi.fn(),cached:vi.fn()}));
 vi.mock("@/lib/auth",()=>({auth:{api:{getSession:mocks.session}}}));
-vi.mock("@/lib/prisma",()=>({prisma:{$queryRaw:mocks.raw,$queryRawTyped:mocks.typed}}));
+vi.mock("@/lib/prisma",()=>({prisma:{$queryRaw:mocks.raw,$queryRawTyped:mocks.typed,purchasePayableSnapshot:{findFirst:async()=>null}}}));
 vi.mock("@/lib/upstash",()=>({cached:mocks.cached}));
 import {GET as ar} from "@/app/api/pharmacy/ar-aging/route";
 import {GET as ap} from "@/app/api/pharmacy/payables/route";

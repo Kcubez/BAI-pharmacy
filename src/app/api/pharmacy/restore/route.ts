@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
     if (scope === "purchase" || scope === "all") {
       await back("purchaseOrders", () => tx.purchaseOrder.updateMany({ where: { userId, ...onlyDeleted }, data }));
       await back("purchaseInvoices", () => tx.purchaseInvoice.updateMany({ where: { userId, ...onlyDeleted }, data }));
+      await tx.purchasePayableSnapshot.updateMany({ where: { userId, deletedAt: { not: null } }, data: { deletedAt: null } });
     }
     if (scope === "sales" || scope === "all") {
       await back("salesLines", () => tx.salesLine.updateMany({ where: { userId, ...onlyDeleted }, data }));

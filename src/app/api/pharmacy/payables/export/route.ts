@@ -1,3 +1,4 @@
+import { apSnapshotRelation, readApSnapshot } from "@/lib/pharmacy-ap-snapshot";
 import { filterPayableSuppliers, payableQueueSearch } from "@/lib/pharmacy-payables-search";
 import { auth } from "@/lib/auth";
 import { OPEN_AP_STATUSES } from "@/lib/constants";
@@ -54,6 +55,8 @@ export async function GET(req: NextRequest) {
   }
   const historical = asOf < today;
 
+  const snapshot = await readApSnapshot(session.user.id, asOf, resolved.period === "overall");
+  const relation = snapshot ? apSnapshotRelation(snapshot.rows) : Prisma.sql`purchase_invoice`;
   const dueDate = Prisma.sql`COALESCE(due_date::date, CASE WHEN invoice_date IS NOT NULL AND credit_term_days >= 0 THEN invoice_date::date + credit_term_days END)`;
   const periodFilter = resolved.period === "overall"
     ? Prisma.empty
@@ -68,17 +71,19 @@ export async function GET(req: NextRequest) {
     (status IN ('unpaid', 'overdue') AND (paid_date IS NULL OR paid_date::date > ${asOf}::date))
     OR (status = 'paid' AND paid_date::date > ${asOf}::date)
   )`;
-  const baseFilter = historical
+  const baseFilter = snapshot
+    ? Prisma.sql`TRUE ${companyWhere(Prisma.sql`company_name`, company)}`
+    : historical
     ? Prisma.sql`${scope} AND invoice_date::date <= ${asOf}::date AND ${openAtCutoff}`
     : Prisma.sql`${scope} AND ${currentOpen}`;
   const searchFilter = payableQueueSearch(search);
-  const amount = Prisma.sql`COALESCE(net_amount, amount, 0)`;
-  const overdue = Prisma.sql`(${dueDate} < ${asOf}::date)`;
+  const amount = snapshot ? Prisma.sql`amount` : Prisma.sql`COALESCE(net_amount, amount, 0)`;
+  const overdue = snapshot ? Prisma.sql`(status = 'overdue')` : Prisma.sql`(${dueDate} < ${asOf}::date)`;
   const dueSoon = Prisma.sql`(${dueDate} >= ${asOf}::date AND ${dueDate} <= ${asOf}::date + 7)`;
   const discountAtRisk = Prisma.sql`CASE WHEN ${overdue}
     THEN COALESCE(in_time_disc_amt, CASE WHEN in_time_disc_rate IS NOT NULL THEN ${amount} * in_time_disc_rate ELSE 0 END)
     ELSE 0 END`;
-  const daysOverdue = Prisma.sql`CASE WHEN ${overdue} THEN ${asOf}::date - ${dueDate} ELSE 0 END`;
+  const daysOverdue = Prisma.sql`CASE WHEN ${overdue} THEN GREATEST(0, ${asOf}::date - ${dueDate}) ELSE 0 END`;
 
   const [supplierBalances, invoices] = await Promise.all([
     prisma.$queryRaw<SupplierRow[]>(Prisma.sql`
@@ -88,7 +93,7 @@ export async function GET(req: NextRequest) {
         COALESCE(SUM(CASE WHEN ${dueSoon} THEN ${amount} ELSE 0 END), 0)::double precision AS "dueSoon",
         COALESCE(SUM(${discountAtRisk}), 0)::double precision AS "discountAtRisk",
         COUNT(*)::bigint AS invoices
-      FROM purchase_invoice WHERE ${baseFilter}
+      FROM ${relation} WHERE ${baseFilter}
       GROUP BY COALESCE(NULLIF(TRIM(supplier_name), ''), 'Unknown')
       ORDER BY outstanding DESC`),
     prisma.$queryRaw<PayableExportRow[]>(Prisma.sql`
@@ -105,8 +110,8 @@ export async function GET(req: NextRequest) {
         to_char(paid_date, 'YYYY-MM-DD') AS "paidDate",
         source_file_name AS "sourceFileName",
         source_sheet AS "sourceSheet"
-      FROM purchase_invoice WHERE ${baseFilter} ${searchFilter}
-      ORDER BY ${dueDate} ASC NULLS LAST, COALESCE(net_amount, amount, 0) DESC, id ASC
+      FROM ${relation} WHERE ${baseFilter} ${searchFilter}
+      ORDER BY ${dueDate} ASC NULLS LAST, ${amount} DESC, id ASC
       LIMIT 50001`),
   ]);
 
@@ -122,7 +127,7 @@ export async function GET(req: NextRequest) {
 
   const summaryRows = [
     { Field: "As of Date", Value: asOf },
-    { Field: "Mode", Value: historical ? "Historical cutoff (imported invoice & settlement dates)" : "Current open payables" },
+    { Field: "Mode", Value: snapshot ? `Monthly AP snapshot · ${snapshot.sourceFile} · ${snapshot.sheetName} · gross Amount` : historical ? "Historical cutoff (imported invoice & settlement dates)" : "Current open payables" },
     { Field: "Company", Value: companyLabel(company) },
     { Field: "Invoice-date filter", Value: resolved.period === "overall" ? "Overall (includes carry-over)" : `${start.toISOString().slice(0, 10)} through ${end.toISOString().slice(0, 10)} (exclusive end)` },
     { Field: "Search", Value: search || "None" },

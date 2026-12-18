@@ -220,6 +220,7 @@ export interface PharmacyPayableRow {
 }
 
 export interface PharmacyPayables {
+  snapshot?: { period: string; sourceFile: string; sheetName: string } | null;
   asOf: string;
   historical: boolean;
   reviewCount: number;
@@ -366,7 +367,7 @@ export function usePharmacyImport() {
       const body = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(body.message ?? "Import failed");
       return body as {
-        fileName: string; batchId?: string; created: number; updated: number; snapshotPeriods?: string[];
+        fileName: string; batchId?: string; created: number; updated: number; snapshotPeriods?: string[]; payableSnapshotPeriod?: string;
         sheets: Array<{ kind: string; sheetName: string; total: number; created: number; updated: number; skipped: number; errors: Array<{ row: number; reason: string }> }>;
       };
     },

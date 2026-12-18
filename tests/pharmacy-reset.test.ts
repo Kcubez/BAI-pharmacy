@@ -10,6 +10,7 @@ vi.mock("@/lib/prisma", () => {
   ].map(key => [key, { count: mocks.count, updateMany: mocks.updateMany }]));
   const transaction = {
     ...models,
+    purchasePayableSnapshot: { updateMany: mocks.updateMany },
     receivableSnapshot: { updateMany: mocks.updateMany },
   };
   return { prisma: { ...models, $transaction: (run: (tx: typeof transaction) => unknown) => run(transaction) } };
@@ -42,7 +43,7 @@ it("rejects an all-data reset without its explicit confirmation", async () => {
 it("moves only the owner's active records to Trash, preserving product levels", async () => {
   const response = await DELETE(new NextRequest("http://localhost/api/pharmacy/delete-all?scope=all", { method: "DELETE", headers: { "x-pharmacy-confirmation": "RESET" } }));
   expect(await response.json()).toMatchObject({ success: true, total: 22, counts: { products: 2, suppliers: 2 } });
-  expect(mocks.updateMany).toHaveBeenCalledTimes(12);
+  expect(mocks.updateMany).toHaveBeenCalledTimes(13);
   expect(mocks.updateMany).toHaveBeenCalledWith({
     where: { userId: "owner", deletedAt: null }, data: { deletedAt: expect.any(Date) },
   });

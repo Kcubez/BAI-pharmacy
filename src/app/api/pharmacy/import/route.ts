@@ -71,7 +71,8 @@ export async function POST(req: NextRequest) {
     await bumpCacheVersion("pharmacy", session.user.id);
     await publishEvent(session.user.id, "pharmacy");
     const snapshotPeriods = summaries.flatMap(sheet => sheet.snapshotPeriod ? [sheet.snapshotPeriod] : []).sort();
-    return NextResponse.json({ fileName: file.name, batchId, created, updated, sheets: summaries, snapshotPeriods });
+    const payableSnapshotPeriod = summaries.find(sheet => sheet.payableSnapshotPeriod)?.payableSnapshotPeriod;
+    return NextResponse.json({ fileName: file.name, batchId, created, updated, sheets: summaries, snapshotPeriods, payableSnapshotPeriod });
   } catch (e) {
     if (e instanceof ImportBusyError || e instanceof ImportSourceError) {
       return NextResponse.json({ message: `Import failed: ${e.message}` }, { status: 409 });

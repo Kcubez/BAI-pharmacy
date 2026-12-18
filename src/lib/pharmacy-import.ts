@@ -1049,6 +1049,7 @@ export interface ImportSummary {
   kind: PharmaSheetKind;
   sheetName: string;
   snapshotPeriod?: string;
+  payableSnapshotPeriod?: string;
   total: number;
   created: number;
   updated: number;
@@ -1744,6 +1745,69 @@ export function detectStockPeriod(
   return { year: yearMatch ? Number(yearMatch[0]) : new Date().getFullYear(), month };
 }
 
+export function purchaseLedgerPayableTotal(fileBuffer: Buffer): number | null {
+  const options = { type: "buffer" as const };
+  const { SheetNames } = XLSX.read(fileBuffer, { ...options, bookSheets: true });
+  const sheets = SheetNames.filter(name => /^(?:purchase|prchase) ledger report$/i.test(name.trim()));
+  if (sheets.length !== 1) return null;
+  const workbook = XLSX.read(fileBuffer, { ...options, sheets });
+  const totals = Object.entries(workbook.Sheets[sheets[0]] ?? {})
+    .filter(([address, cell]) => /^K\d+$/.test(address) && /SUBTOTAL.+\[(?:Total )?Payable\]/i.test(cell.f ?? ""))
+    .map(([, cell]) => toNumber(cell.v));
+  return totals.length === 1 ? totals[0] : null;
+}
+
+export function purchasePayableOpenRows(sheet: SheetRef, userId: string) {
+  const rows = sheet.rows.filter(row => /^(unpaid|overdue)$/i.test(String(makeRowAccessor(row)("status") ?? "").trim()));
+  return parseInvoiceSheet({ ...sheet, rows }, userId);
+}
+
+async function savePurchasePayableSnapshot(
+  userId: string, period: string, sourceFileName: string, sheet: SheetRef, fileBuffer: Buffer,
+) {
+  const ledgerTotal = purchaseLedgerPayableTotal(fileBuffer);
+  if (ledgerTotal === null) return;
+  // Preserve the workbook's close before live invoice versions supersede it.
+  const openRows = purchasePayableOpenRows(sheet, userId);
+  const sheetName = sheet.sheetName;
+  if (openRows.some((row) => row.amount == null)) {
+    throw new ImportSourceError("Open purchase invoices need a gross Amount for the monthly AP snapshot.");
+  }
+  const grossTotal = openRows.reduce((sum, row) => sum + (row.amount ?? 0), 0);
+  if (Math.abs(grossTotal - ledgerTotal) > 0.01) {
+    // A filtered or incomplete workbook may still update live invoice records.
+    // Preserve the last verified monthly close until a matching workbook is supplied.
+    return;
+  }
+  const snapshot = {
+    sourceFile: sourceFileName,
+    sheetName,
+    rows: openRows.map((row, index) => ({
+      id: `${period}:${index}`,
+      supplier_name: row.supplierName,
+      company_name: row.supplierName,
+      invoice_number: row.invoiceNumber,
+      po_number: row.poNumber,
+      invoice_date: row.invoiceDate?.toISOString() ?? null,
+      due_date: row.dueDate?.toISOString() ?? null,
+      paid_date: row.paidDate?.toISOString() ?? null,
+      credit_term_days: row.creditTermDays,
+      amount: row.amount,
+      in_time_disc_amt: row.inTimeDiscAmt,
+      in_time_disc_rate: row.inTimeDiscRate,
+      status: row.status,
+      source_file_name: sourceFileName,
+      source_sheet: sheetName,
+    })),
+  };
+  await pharmacyImportDb().purchasePayableSnapshot.upsert({
+    where: { userId_period: { userId, period } },
+    create: { userId, period, ...snapshot },
+    update: { ...snapshot, deletedAt: null },
+  });
+  return period;
+}
+
 /** Route every sheet of an uploaded workbook to the right importer. */
 async function importPharmacyWorkbookContents(
   userId: string,
@@ -1760,6 +1824,7 @@ async function importPharmacyWorkbookContents(
   if (opts?.backfillReceivables && (opts.onlyKind !== "receivable" || opts.replaceReceivables || opts.replaceSales || opts.reconcilePurchases || opts.overwrite)) {
     throw new ImportSourceError("Historical AR backfill requires Receivable only. Select historical backfill by itself.");
   }
+  let payableSnapshotPeriod: string | undefined;
   const purchaseSheets=selected.filter(sheet=>detectPharmaSheetKind(sheet)==="invoice");
   if(purchaseSheets.length && (!opts?.reconcilePurchases || opts.onlyKind!=="invoice")) throw new ImportSourceError("Select Purchase Invoice and confirm Reconcile purchase source. Weekly/prepaid summaries are references, not additional invoices.");
   if(opts?.reconcilePurchases && (opts.onlyKind!=="invoice" || opts.replaceSales || opts.replaceReceivables)) throw new ImportSourceError("Purchase reconciliation requires Purchase Invoice only.");
@@ -1768,6 +1833,7 @@ async function importPharmacyWorkbookContents(
     const rows=parseInvoiceSheet(purchaseSheets[0],userId);
     if(!rows.length || rows.some(row=>!row.supplierName||!row.invoiceDate||!Number.isFinite(row.netAmount??row.amount??NaN)))throw new ImportSourceError("Purchase Invoice contains incomplete supplier, date or amount fields. No invoices were reconciled.");
     const period=purchaseSourcePeriod(sourceFileName,rows.map(row=>row.invoiceDate));
+    payableSnapshotPeriod = await savePurchasePayableSnapshot(userId, period, sourceFileName, purchaseSheets[0], fileBuffer);
     // Archive only this source month's imported versions. Keep historical main
     // invoices from other months, then update shared identities newest-first.
     const current=await pharmacyImportDb().purchaseInvoice.findMany({where:{userId,deletedAt:null},select:{id:true,sourceFileName:true,invoiceDate:true}});
@@ -1854,7 +1920,8 @@ async function importPharmacyWorkbookContents(
         await push(importPOSheet(userId, sheet, sourceFileName, { overwrite }));
         break;
       case "invoice":
-        await push(importInvoiceSheet(userId, sheet, sourceFileName, opts?.asOf, { overwrite: true }));
+        await push(importInvoiceSheet(userId, sheet, sourceFileName, opts?.asOf, { overwrite: true })
+          .then(summary => ({ ...summary, payableSnapshotPeriod })));
         break;
       case "price_list":
         await push(importPriceListSheet(userId, sheet, sourceFileName));

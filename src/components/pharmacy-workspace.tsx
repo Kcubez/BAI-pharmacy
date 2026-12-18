@@ -1173,7 +1173,10 @@ function PayablesView() {
         </div>
       </div>
       {d?.asOf && <p className="text-xs text-muted-foreground">As of {d.asOf} · Reporting dates filter invoice dates. Due soon runs through seven days after the selected date. Dates are UTC.</p>}
-      {d?.historical && <Alert variant="warning">
+      {d?.snapshot && <p className="text-sm text-muted-foreground">
+        Monthly AP snapshot {d.snapshot.period} · {d.snapshot.sourceFile} · {d.snapshot.sheetName}. Gross Amount for Unpaid and Overdue invoices.
+      </p>}
+      {d?.historical && !d.snapshot && <Alert variant="warning">
         <AlertTriangle className="size-4" />
         <AlertTitle>Historical balances use imported invoice amounts and settlement dates</AlertTitle>
         <AlertDescription>
@@ -1480,7 +1483,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
               }} className="mt-1" />
               <span><span className="font-medium">{kindOption === "invoice" ? "Reconcile purchase source" : kindOption === "receivable" ? "Replace complete AR snapshot" : "Replace selected sales period"}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">{kindOption === "invoice"
-                  ? "Use the main Invoice sheet. Archive existing invoices from this source month and restore authoritative rows. Weekly, prepaid and payable summaries remain references. Newer monthly versions take priority over older files; other source months are preserved."
+                  ? "Use the main Invoice sheet. Archive existing invoices from this source month and restore authoritative rows. Weekly and prepaid summaries remain references. A matching Purchase Ledger Report saves a gross month-end AP snapshot. Newer monthly versions take priority over older files; other source months are preserved."
                   : kindOption === "receivable"
                   ? "Use the latest month-named sheet in this file. Replace all current receivables with that complete list, restore matching deleted records, and archive rows absent from the new snapshot. Missing invoice numbers remain marked Not supplied."
                   : "Replace this sales channel within the dates shown in preview. Restore matching deleted rows and archive omitted rows. Other source periods and channels stay unchanged."} Changes are recorded in Import history.</span>
@@ -1702,7 +1705,10 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
               </Button>
               <Button size="sm" variant="outline" onClick={onHistory}>View import history</Button>
             </div>
-            {!result.snapshotPeriods?.length && result.created === 0 && result.updated === 0 && (
+            {result.payableSnapshotPeriod && <p className="text-sm text-muted-foreground">
+              Month-end AP snapshot saved for {result.payableSnapshotPeriod}.
+            </p>}
+            {!result.payableSnapshotPeriod && !result.snapshotPeriods?.length && result.created === 0 && result.updated === 0 && (
               <p className="text-xs text-muted-foreground">
                 Nothing new — ဒီဖိုင်သွင်းပြီးသား (importKey dedup)။ ပြင်ထားတဲ့ data ပြန်သွင်းချင်ရင် file ပြန်တင် → preview → Overwrite existing ✓ → Confirm။
               </p>

@@ -1,3 +1,4 @@
+import { apSnapshotRelation, readApSnapshot } from "@/lib/pharmacy-ap-snapshot";
 import { filterPayableSuppliers, payableQueueSearch } from "@/lib/pharmacy-payables-search";
 import { pharmacyCompanySchema } from "@/lib/pharmacy-company";
 import { companyWhere } from "@/lib/pharmacy-company-sql";
@@ -60,8 +61,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ message: "Invalid As of Date" }, { status: 400 });
   }
   const historical = asOf < today;
-  const cacheKey = `payables-company-v5:${asOf}:${req.nextUrl.searchParams.toString()}`;
+  const cacheKey = `payables-company-v6:${asOf}:${req.nextUrl.searchParams.toString()}`;
   const { data, hit } = await cached("pharmacy", session.user.id, cacheKey, 60, async () => {
+    const snapshot = await readApSnapshot(session.user.id, asOf, resolved.period === "overall");
+    const relation = snapshot ? apSnapshotRelation(snapshot.rows) : Prisma.sql`purchase_invoice`;
     const dueDate = Prisma.sql`COALESCE(due_date::date, CASE WHEN invoice_date IS NOT NULL AND credit_term_days >= 0 THEN invoice_date::date + credit_term_days END)`;
     const periodFilter = resolved.period === "overall"
       ? Prisma.empty
@@ -82,19 +85,21 @@ export async function GET(req: NextRequest) {
       OR status = 'partial'
       OR (status = 'paid' AND paid_date IS NULL)
     )`;
-    const baseFilter = historical
+    const baseFilter = snapshot
+      ? Prisma.sql`TRUE ${companyWhere(Prisma.sql`company_name`, company)}`
+      : historical
       ? Prisma.sql`${scope} AND invoice_date::date <= ${asOf}::date AND ${openAtCutoff}`
       : Prisma.sql`${scope} AND ${currentOpen}`;
     const searchFilter = payableQueueSearch(search);
-    const amount = Prisma.sql`COALESCE(net_amount, amount, 0)`;
-    const overdue = Prisma.sql`(${dueDate} < ${asOf}::date)`;
+    const amount = snapshot ? Prisma.sql`amount` : Prisma.sql`COALESCE(net_amount, amount, 0)`;
+    const overdue = snapshot ? Prisma.sql`(status = 'overdue')` : Prisma.sql`(${dueDate} < ${asOf}::date)`;
     const dueSoon = Prisma.sql`(${dueDate} >= ${asOf}::date AND ${dueDate} <= ${asOf}::date + 7)`;
     const discountAtRisk = Prisma.sql`CASE WHEN ${overdue}
       THEN COALESCE(in_time_disc_amt, CASE WHEN in_time_disc_rate IS NOT NULL THEN ${amount} * in_time_disc_rate ELSE 0 END)
       ELSE 0 END`;
-    const daysOverdue = Prisma.sql`CASE WHEN ${overdue} THEN ${asOf}::date - ${dueDate} ELSE 0 END`;
+    const daysOverdue = Prisma.sql`CASE WHEN ${overdue} THEN GREATEST(0, ${asOf}::date - ${dueDate}) ELSE 0 END`;
 
-    const supplierKey = `payables-suppliers-company-v3:${asOf}:${company}:${resolved.period}:${start.toISOString()}:${end.toISOString()}`;
+    const supplierKey = `payables-suppliers-company-v4:${asOf}:${company}:${resolved.period}:${start.toISOString()}:${end.toISOString()}`;
     const supplierRequest = cached("pharmacy", session.user.id, supplierKey, 60, () =>
       prisma.$queryRaw<SupplierRow[]>(Prisma.sql`
         SELECT COALESCE(NULLIF(TRIM(supplier_name), ''), 'Unknown') AS supplier,
@@ -103,7 +108,7 @@ export async function GET(req: NextRequest) {
           COALESCE(SUM(CASE WHEN ${dueSoon} THEN ${amount} ELSE 0 END), 0)::double precision AS "dueSoon",
           COALESCE(SUM(${discountAtRisk}), 0)::double precision AS "discountAtRisk",
           COUNT(*)::bigint AS invoices
-        FROM purchase_invoice WHERE ${baseFilter}
+        FROM ${relation} WHERE ${baseFilter}
         GROUP BY COALESCE(NULLIF(TRIM(supplier_name), ''), 'Unknown')
         ORDER BY outstanding DESC`),
     );
@@ -118,12 +123,12 @@ export async function GET(req: NextRequest) {
           ${amount}::double precision AS amount, status, ${overdue} AS overdue, ${dueSoon} AS "dueSoon",
           ${discountAtRisk}::double precision AS "discountAtRisk",
           (${daysOverdue} * LN(GREATEST(${amount}, 0) + 10) + ${discountAtRisk} / 100000)::double precision AS priority
-        FROM purchase_invoice WHERE ${baseFilter} ${searchFilter}
-        ORDER BY ${dueDate} ASC NULLS LAST, COALESCE(net_amount, amount, 0) DESC, id ASC
+        FROM ${relation} WHERE ${baseFilter} ${searchFilter}
+        ORDER BY ${dueDate} ASC NULLS LAST, ${amount} DESC, id ASC
         OFFSET ${(page - 1) * limit} LIMIT ${limit}`),
       prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
-        SELECT COUNT(*)::bigint AS count FROM purchase_invoice WHERE ${baseFilter} ${searchFilter}`),
-      historical
+        SELECT COUNT(*)::bigint AS count FROM ${relation} WHERE ${baseFilter} ${searchFilter}`),
+      historical && !snapshot
         ? prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
             SELECT COUNT(*)::bigint AS count FROM purchase_invoice WHERE ${scope} AND ${dateScope} AND ${needsReview}`)
         : [],
@@ -131,7 +136,7 @@ export async function GET(req: NextRequest) {
 
     const bySupplier = filterPayableSuppliers(supplierResult.data, search);
     return {
-      asOf, historical, reviewCount: Number(reviewCount[0]?.count ?? 0),
+      asOf, historical, snapshot: snapshot ? { period: snapshot.period, sourceFile: snapshot.sourceFile, sheetName: snapshot.sheetName } : null, reviewCount: Number(reviewCount[0]?.count ?? 0),
       totals: {
         outstanding: bySupplier.reduce((sum, row) => sum + Number(row.outstanding ?? 0), 0),
         overdue: bySupplier.reduce((sum, row) => sum + Number(row.overdue ?? 0), 0),
