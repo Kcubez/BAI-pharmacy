@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "src/generated/**",
   ]),
   // Standalone data-generation scripts run under CommonJS and are not part of
   // the Next.js application bundle.

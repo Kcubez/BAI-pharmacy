@@ -67,8 +67,5 @@ august-sample-files
 *.zip
 .agents/*
 
-# Private pharmacy backup and repair plans
-/reports/sales-repair-dry-run/
-
-# Private raw financial audit evidence
-/reports/current-upload-audit/database.json
+# Private pharmacy audit reports, backups, and repair plans
+/reports/

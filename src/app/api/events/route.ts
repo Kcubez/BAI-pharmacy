@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { subscribeLocal, upstash, type BusEvent } from "@/lib/upstash";
+import { readEventsSince, subscribeLocal, type BusEvent } from "@/lib/upstash";
 import { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -15,57 +15,60 @@ export async function GET(req: NextRequest) {
     return new Response("Unauthorized", { status: 401 });
   }
   const userId = session.user.id;
+  const rawCursor = Number(req.nextUrl.searchParams.get("since") ?? req.headers.get("last-event-id"));
+  const hasCursor = Number.isFinite(rawCursor) && rawCursor > 0;
+  let lastSeenAt = hasCursor ? Math.min(rawCursor, Date.now()) : Date.now();
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
     async start(controller) {
-      const send = (data: string, event = "message") => {
+      let closed = false;
+      const deliveredIds = new Set<string>();
+
+      const send = (data: string, event = "message", id?: string | number) => {
+        if (closed) return;
         try {
-          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${data}\n\n`));
+          const idLine = id !== undefined ? `id: ${id}\n` : "";
+          controller.enqueue(encoder.encode(`${idLine}event: ${event}\ndata: ${data}\n\n`));
         } catch {
           // client disconnected
         }
       };
+
       const onEvent = (e: BusEvent) => {
-        send(JSON.stringify(e), "data-changed");
+        const key = e.id ?? `${e.at}:${e.scope}`;
+        if (deliveredIds.has(key)) return;
+        deliveredIds.add(key);
+        if (deliveredIds.size > 200) {
+          const first = deliveredIds.values().next().value;
+          if (first) deliveredIds.delete(first);
+        }
+        if (e.at > lastSeenAt) lastSeenAt = e.at;
+        send(JSON.stringify(e), "data-changed", e.at);
       };
 
       // Local subscribers (dev / same-instance delivery).
       const unsubLocal = subscribeLocal(userId, onEvent);
 
-      // Redis inbox drain (production — instances don't share memory).
-      // Producers LPUSH rare events; each drain is ~1 command when empty.
-      const r = upstash();
-      const drainInbox = async () => {
-        if (!r || closed) return;
-        try {
-          for (let i = 0; i < 10; i++) {
-            const msg = await r.rpop<string>(`bai:inbox:${userId}`);
-            if (!msg) break;
-            try {
-              onEvent(JSON.parse(msg) as BusEvent);
-            } catch {
-              // malformed payload — drop
-            }
-          }
-        } catch {
-          // Redis unreachable — local delivery still works same-instance
+      // Non-destructive Redis poll (production — instances don't share memory,
+      // and multiple tabs for the same user each keep their own cursor).
+      const pollEvents = async () => {
+        if (closed) return;
+        const events = await readEventsSince(userId, lastSeenAt);
+        for (const event of events) {
+          onEvent(event);
         }
       };
 
-      let closed = false;
       // Heartbeat keeps proxies/load-balancers from idling the stream out.
-      // Each tick also drains the Redis inbox (cross-instance delivery).
+      // Each tick also reads any cross-instance events published since lastSeenAt.
       const heartbeat = setInterval(() => {
         send("ping", "ping");
-        void drainInbox();
+        void pollEvents();
       }, 25_000);
-      // Catch up on anything published while disconnected, then start.
-      await drainInbox();
-      // Hard stop under the Hobby 300s cap — client reconnects silently.
-      const cap = setTimeout(() => cleanup(), 280_000);
 
       const cleanup = () => {
+        if (closed) return;
         closed = true;
         clearInterval(heartbeat);
         clearTimeout(cap);
@@ -76,9 +79,15 @@ export async function GET(req: NextRequest) {
           // already closed
         }
       };
-      req.signal.addEventListener("abort", () => {
-        cleanup();
-      });
+
+      // Hard stop under the Hobby 300s cap — client reconnects silently.
+      const cap = setTimeout(cleanup, 280_000);
+      req.signal.addEventListener("abort", cleanup);
+
+      // Catch up on anything published since `?since=` or `Last-Event-ID`.
+      if (hasCursor) {
+        await pollEvents();
+      }
     },
   });
 

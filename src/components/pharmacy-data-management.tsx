@@ -6,7 +6,7 @@ import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { usePharmacyDeleteAll, usePharmacyResetPreview } from "@/hooks/use-pharmacy";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DestructiveConfirmDialog } from "@/components/ui/destructive-confirm-dialog";
 
@@ -100,7 +100,7 @@ function PharmacyDataManagementPanel({ importPending }: { importPending: boolean
         <Button variant="destructive" disabled={Boolean(unavailable)} onClick={() => setConfirmOpen(true)}>
           <Trash2 data-icon="inline-start" />Move all pharmacy data to Trash
         </Button>
-        <Button variant="outline" render={<Link href="/trash" />}>Open Trash</Button>
+        <Link href="/trash" className={buttonVariants({ variant: "outline" })}>Open Trash</Link>
       </CardFooter>
       {confirmOpen && (
         <DestructiveConfirmDialog

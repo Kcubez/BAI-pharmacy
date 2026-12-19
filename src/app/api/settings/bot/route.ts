@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
+import { z } from "zod";
+
+const botSettingsSchema = z.object({
+  botToken: z.string().trim().max(256).optional(),
+  geminiApiKey: z.string().trim().max(256).optional(),
+  activate: z.boolean().optional(),
+});
 
 function maskSecret(value: string | null | undefined, visibleChars = 8) {
   return value
@@ -49,12 +56,15 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json();
-  const { botToken, geminiApiKey, activate } = body as {
-    botToken?: string;
-    geminiApiKey?: string;
-    activate?: boolean;
-  };
+  const rawBody = await req.json().catch(() => null);
+  const parsed = botSettingsSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { message: parsed.error.issues[0]?.message ?? "Invalid bot settings payload" },
+      { status: 400 },
+    );
+  }
+  const { botToken, geminiApiKey, activate } = parsed.data;
 
   try {
     // Build the webhook URL from the current request origin
@@ -65,19 +75,14 @@ export async function PUT(req: NextRequest) {
 
     let webhookRegistered = false;
 
-    // Read the existing settings so we can unregister the old webhook when
-    // the bot token changes (otherwise the old bot would keep receiving events).
+    // Read the existing settings once so we can unregister the old webhook when
+    // the bot token changes and preserve the existing webhook secret.
     const existingSettings = await prisma.botSettings.findUnique({
       where: { userId: session.user.id },
-      select: { botToken: true },
+      select: { botToken: true, webhookSecret: true },
     });
     const oldBotToken = existingSettings?.botToken ?? null;
-
-    const existingWebhookSecret =
-      (await prisma.botSettings.findUnique({
-        where: { userId: session.user.id },
-        select: { webhookSecret: true },
-      }))?.webhookSecret ?? null;
+    const existingWebhookSecret = existingSettings?.webhookSecret ?? null;
     const webhookSecret = existingWebhookSecret || randomBytes(32).toString("hex");
 
     const tokenToSave =

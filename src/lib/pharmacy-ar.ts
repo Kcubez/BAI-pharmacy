@@ -14,15 +14,15 @@ import { validDateOnly } from "@/lib/date-only";
 export function parseArParams(params: URLSearchParams, now=new Date()) {
   const company=pharmacyCompanySchema.safeParse(params.get("company")??"");
   const paging=pharmacyPageSchema.safeParse({page:params.get("page")??undefined,limit:params.get("limit")??undefined});
-  const reviewPaging=pharmacyPageSchema.parse({page:params.get("reviewPage")??undefined,limit:paging.success?paging.data.limit:10});
+  const reviewPaging=pharmacyPageSchema.safeParse({page:params.get("reviewPage")??undefined,limit:paging.success?paging.data.limit:10});
   const resolved=parsePeriodParams(params);
   if(resolved.period==="custom" && (!resolved.from || !resolved.to || !validDateOnly(resolved.from) || !validDateOnly(resolved.to) || resolved.from>resolved.to)) throw new Error("Invalid invoice-date range");
   const range=resolvePeriodRange(resolved);
   const today=now.toISOString().slice(0,10);
   const asOf=params.get("asOf")??today;
   const sort=params.get("sort")??"priority";
-  if(!company.success || !paging.success || !validDateOnly(asOf) || asOf<"1900-01-01" || asOf>today || !["priority","overdue","amount"].includes(sort)) throw new Error("Invalid company, as-of date, sort or paging");
-  return {company:company.data,...paging.data,reviewPage:reviewPaging.page,asOf,historical:asOf<today,sort:sort as ArSort,
+  if(!company.success || !paging.success || !reviewPaging.success || !validDateOnly(asOf) || asOf<"1900-01-01" || asOf>today || !["priority","overdue","amount"].includes(sort)) throw new Error("Invalid company, as-of date, sort or paging");
+  return {company:company.data,...paging.data,reviewPage:reviewPaging.data.page,asOf,historical:asOf<today,sort:sort as ArSort,
     search:params.get("q")?.trim()??"",period:resolved.period,
     from:range.start.toISOString().slice(0,10),to:range.end.toISOString().slice(0,10)};
 }

@@ -690,6 +690,8 @@ export type TrashRecordType =
   | "pharma_invoice"
   | "pharma_sales"
   | "pharma_receivable"
+  | "pharma_ar_snapshot"
+  | "pharma_ap_snapshot"
   | "pharma_stock"
   | "pharma_movement"
   | "pharma_expiry"

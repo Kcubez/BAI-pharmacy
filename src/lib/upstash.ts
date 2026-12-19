@@ -172,30 +172,73 @@ export async function cached<T>(
 // ─── Event bus (SSE fan-out) ─────────────────────────────────────────────────
 
 export interface BusEvent {
+  id?: string;
   type: "data-changed";
   scope: string;
   at: number;
 }
+
+const EVENT_WINDOW_MS = 600_000;
+const EVENT_KEY_PREFIX = "bai:events";
 
 // Local-dev fallback: in-process subscribers (NOT shared across instances).
 type Handler = (e: BusEvent) => void;
 const localSubs = new Map<string, Set<Handler>>();
 
 export async function publishEvent(userId: string, scope: string): Promise<void> {
-  const event: BusEvent = { type: "data-changed", scope, at: Date.now() };
+  const at = Date.now();
+  const event: BusEvent = {
+    id: `${at}-${Math.random().toString(36).slice(2, 10)}`,
+    type: "data-changed",
+    scope,
+    at,
+  };
   const r = upstash();
   if (r) {
-    // Cross-instance inbox (REST has no SUBSCRIBE): LPUSH + EXPIRE.
-    // Consumers drain it from the SSE stream. Events are rare; cost ~2 cmds.
+    // Non-destructive per-user sorted set so multiple open browser tabs all
+    // receive the event independently via their own timestamp cursor.
+    const key = `${EVENT_KEY_PREFIX}:${userId}`;
     try {
-      await r.lpush(`bai:inbox:${userId}`, JSON.stringify(event));
-      await r.expire(`bai:inbox:${userId}`, 600);
+      await r.zadd(key, { score: at, member: JSON.stringify(event) });
+      await r.zremrangebyscore(key, 0, at - EVENT_WINDOW_MS);
+      await r.expire(key, Math.ceil(EVENT_WINDOW_MS / 1000));
     } catch {
       // fall through to local delivery attempt
     }
   }
   const subs = localSubs.get(userId);
   if (subs) for (const h of subs) h(event);
+}
+
+/** Read events published strictly after `sinceMs` without deleting them,
+ *  so other open tabs for the same user also receive cross-instance events. */
+export async function readEventsSince(userId: string, sinceMs: number): Promise<BusEvent[]> {
+  const r = upstash();
+  if (!r) return [];
+  try {
+    const raw = await r.zrange<unknown[]>(`${EVENT_KEY_PREFIX}:${userId}`, sinceMs + 1, Number.MAX_SAFE_INTEGER, {
+      byScore: true,
+    });
+    const events: BusEvent[] = [];
+    for (const item of raw) {
+      try {
+        const parsed = (typeof item === "string" ? JSON.parse(item) : item) as Partial<BusEvent>;
+        if (parsed && parsed.type === "data-changed" && typeof parsed.scope === "string" && typeof parsed.at === "number") {
+          events.push({
+            id: typeof parsed.id === "string" ? parsed.id : undefined,
+            type: "data-changed",
+            scope: parsed.scope,
+            at: parsed.at,
+          });
+        }
+      } catch {
+        // drop malformed entry
+      }
+    }
+    return events;
+  } catch {
+    return [];
+  }
 }
 
 export function subscribeLocal(userId: string, handler: Handler): () => void {

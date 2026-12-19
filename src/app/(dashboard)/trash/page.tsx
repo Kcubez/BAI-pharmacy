@@ -48,6 +48,8 @@ const typeLabels: Record<TrashRecordType | "all", string> = {
   pharma_invoice: "Pharma Invoices",
   pharma_sales: "Pharma Sales Lines",
   pharma_receivable: "Pharma Receivables",
+  pharma_ar_snapshot: "Pharma AR Snapshots",
+  pharma_ap_snapshot: "Pharma AP Snapshots",
   pharma_stock: "Pharma Stock Snapshots",
   pharma_movement: "Pharma Stock Movement",
   pharma_expiry: "Pharma Expiry Lots",
@@ -70,6 +72,8 @@ const typeBadgeVariant: Record<TrashRecordType, "default" | "secondary" | "outli
   pharma_invoice: "default",
   pharma_sales: "default",
   pharma_receivable: "outline",
+  pharma_ar_snapshot: "outline",
+  pharma_ap_snapshot: "outline",
   pharma_stock: "outline",
   pharma_movement: "outline",
   pharma_expiry: "destructive",
@@ -188,6 +192,8 @@ export default function TrashPage() {
                   <SelectItem value="pharma_invoice">{typeLabels.pharma_invoice}</SelectItem>
                   <SelectItem value="pharma_sales">{typeLabels.pharma_sales}</SelectItem>
                   <SelectItem value="pharma_receivable">{typeLabels.pharma_receivable}</SelectItem>
+                  <SelectItem value="pharma_ar_snapshot">{typeLabels.pharma_ar_snapshot}</SelectItem>
+                  <SelectItem value="pharma_ap_snapshot">{typeLabels.pharma_ap_snapshot}</SelectItem>
                   <SelectItem value="pharma_stock">{typeLabels.pharma_stock}</SelectItem>
                   <SelectItem value="pharma_movement">{typeLabels.pharma_movement}</SelectItem>
                   <SelectItem value="pharma_expiry">{typeLabels.pharma_expiry}</SelectItem>

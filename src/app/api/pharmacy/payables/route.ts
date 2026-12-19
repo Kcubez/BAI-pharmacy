@@ -42,10 +42,11 @@ export async function GET(req: NextRequest) {
   const view=req.nextUrl.searchParams.get("view")??"open";
   if(!["open","settled"].includes(view))return NextResponse.json({message:"Invalid payables view"},{status:400});
   if(view==="settled") {
+    const escapedSearch = search.replace(/[\\%_]/g, "\\$&");
     const where=Prisma.sql`user_id=${session.user.id} AND deleted_at IS NULL AND status='paid'
       ${resolved.period==="overall"?Prisma.empty:Prisma.sql`AND invoice_date>=${start} AND invoice_date<${end}`}
       ${companyWhere(Prisma.sql`COALESCE(NULLIF(trim(company_name),''),supplier_name)`,company)}
-      ${search?Prisma.sql`AND concat_ws(' ',supplier_name,invoice_number,po_number) ILIKE ${`%${search}%`}`:Prisma.empty}`;
+      ${search?Prisma.sql`AND concat_ws(' ',supplier_name,invoice_number,po_number) ILIKE ${`%${escapedSearch}%`} ESCAPE '\\'`:Prisma.empty}`;
     const [rows,count]=await Promise.all([
       prisma.$queryRaw<Array<{id:string;supplierName:string|null;invoiceNumber:string;invoiceDate:Date|null;paidDate:Date|null;amount:number;sourceFileName:string|null;sourceSheet:string|null}>>(Prisma.sql`
         SELECT id,supplier_name AS "supplierName",invoice_number AS "invoiceNumber",invoice_date AS "invoiceDate",paid_date AS "paidDate",

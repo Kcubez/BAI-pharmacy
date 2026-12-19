@@ -7,7 +7,6 @@ import {
   LogOut,
   LayoutDashboard,
   Users,
-  User as UserIcon,
   Menu,
   MessageSquare,
   Settings,
@@ -398,14 +397,23 @@ export function DashboardLayoutClient({ children }: { children: React.ReactNode 
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="cursor-pointer">
-                <UserIcon className="w-4 h-4" />
-                Profile
-              </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer">
-                <Settings className="w-4 h-4" />
-                Settings
-              </DropdownMenuItem>
+              {isAdmin ? (
+                <DropdownMenuItem
+                  onClick={() => router.push('/admin/users')}
+                  className="cursor-pointer"
+                >
+                  <Users className="w-4 h-4" />
+                  User Management
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onClick={() => router.push('/settings')}
+                  className="cursor-pointer"
+                >
+                  <Settings className="w-4 h-4" />
+                  Settings
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

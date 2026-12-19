@@ -2,7 +2,48 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { onlyDeleted, restoreData } from "@/lib/soft-delete";
 import { isAdminSession } from "@/lib/tenant-scope";
+import { bumpCacheVersion, publishEvent } from "@/lib/upstash";
 import { NextRequest, NextResponse } from "next/server";
+
+const ID_BATCH_SIZE = 1000;
+
+function chunkArray<T>(items: T[], size = ID_BATCH_SIZE): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function encodeSnapshotId(userId: string, period: string) {
+  return `${userId}:${period}`;
+}
+
+function decodeSnapshotId(id: string): { userId: string; period: string } | null {
+  const sep = id.lastIndexOf(":");
+  if (sep <= 0) return null;
+  const userId = id.slice(0, sep);
+  const period = id.slice(sep + 1);
+  if (!userId || !/^\d{4}-\d{2}$/.test(period)) return null;
+  return { userId, period };
+}
+
+function snapshotKeysFromIds(ids: string[]) {
+  return ids.flatMap((id) => {
+    const key = decodeSnapshotId(id);
+    return key ? [key] : [];
+  });
+}
+
+async function notifyPharmacyUsers(userIds: Iterable<string>) {
+  const unique = new Set(userIds);
+  await Promise.all(
+    [...unique].map(async (uid) => {
+      await bumpCacheVersion("pharmacy", uid).catch(() => {});
+      await publishEvent(uid, "pharmacy").catch(() => {});
+    }),
+  );
+}
 
 const trashTypes = [
   "customers",
@@ -19,6 +60,8 @@ const trashTypes = [
   "pharma_invoice",
   "pharma_sales",
   "pharma_receivable",
+  "pharma_ar_snapshot",
+  "pharma_ap_snapshot",
   "pharma_stock",
   "pharma_movement",
   "pharma_expiry",
@@ -69,6 +112,9 @@ type TrashRecord = {
   expDate?: Date | null;
   returnDate?: Date | null;
   paidDate?: Date | null;
+  period?: string | null;
+  sourceFile?: string | null;
+  sheetName?: string | null;
   createdAt?: Date | null;
   reportDate?: Date | null;
   deletedAt?: Date | null;
@@ -96,6 +142,12 @@ function dateRangeWhere(dateFrom: string | null, dateTo: string | null) {
   return Object.keys(deletedAt).length ? { deletedAt } : {};
 }
 
+function deletedWhere(dateQuery: ReturnType<typeof dateRangeWhere> = {}) {
+  return dateQuery.deletedAt
+    ? { deletedAt: { not: null, ...dateQuery.deletedAt } }
+    : onlyDeleted;
+}
+
 function scopedWhere(
   type: TrashType,
   session: NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,
@@ -121,6 +173,8 @@ function scopedWhere(
     case "pharma_invoice":
     case "pharma_sales":
     case "pharma_receivable":
+    case "pharma_ar_snapshot":
+    case "pharma_ap_snapshot":
     case "pharma_stock":
     case "pharma_movement":
     case "pharma_expiry":
@@ -323,6 +377,30 @@ function serialize(type: TrashType, record: TrashRecord) {
         deletedAt: record.deletedAt?.toISOString() ?? null,
         deletedByUserId: record.deletedByUserId,
         deletedReason: record.deletedReason,
+      };
+    case "pharma_ar_snapshot":
+      return {
+        ...restoreRequestMeta,
+        type,
+        id: record.id,
+        title: `AR Snapshot ${record.period || record.id}`,
+        subtitle: [record.sourceFile, record.sheetName].filter(Boolean).join(" · ") || "Monthly AR snapshot",
+        recordDate: record.period ?? null,
+        deletedAt: record.deletedAt?.toISOString() ?? null,
+        deletedByUserId: null,
+        deletedReason: "Pharmacy delete-all",
+      };
+    case "pharma_ap_snapshot":
+      return {
+        ...restoreRequestMeta,
+        type,
+        id: record.id,
+        title: `AP Snapshot ${record.period || record.id}`,
+        subtitle: [record.sourceFile, record.sheetName].filter(Boolean).join(" · ") || "Monthly AP snapshot",
+        recordDate: record.period ?? null,
+        deletedAt: record.deletedAt?.toISOString() ?? null,
+        deletedByUserId: null,
+        deletedReason: "Pharmacy delete-all",
       };
     case "pharma_stock":
       return {
@@ -538,6 +616,50 @@ async function listByType(
       ]);
       return { records: records.map((record) => serialize(type, record)), total };
     }
+    case "pharma_ar_snapshot": {
+      const pendingKeys = snapshotKeysFromIds(pending.map((request) => request.recordId));
+      const snapWhere = {
+        ...onlyDeleted,
+        ...dateRangeWhere(dateFrom, dateTo),
+        OR: [{ userId: session.user.id }, ...pendingKeys],
+      };
+      const [records, total] = await Promise.all([
+        prisma.receivableSnapshot.findMany({
+          where: snapWhere,
+          select: { userId: true, period: true, sourceFile: true, sheetName: true, deletedAt: true },
+          orderBy: { deletedAt: "desc" },
+          skip,
+          take,
+        }),
+        prisma.receivableSnapshot.count({ where: snapWhere }),
+      ]);
+      return {
+        records: records.map((record) => serialize(type, { ...record, id: encodeSnapshotId(record.userId, record.period) })),
+        total,
+      };
+    }
+    case "pharma_ap_snapshot": {
+      const pendingKeys = snapshotKeysFromIds(pending.map((request) => request.recordId));
+      const snapWhere = {
+        ...onlyDeleted,
+        ...dateRangeWhere(dateFrom, dateTo),
+        OR: [{ userId: session.user.id }, ...pendingKeys],
+      };
+      const [records, total] = await Promise.all([
+        prisma.purchasePayableSnapshot.findMany({
+          where: snapWhere,
+          select: { userId: true, period: true, sourceFile: true, sheetName: true, deletedAt: true },
+          orderBy: { deletedAt: "desc" },
+          skip,
+          take,
+        }),
+        prisma.purchasePayableSnapshot.count({ where: snapWhere }),
+      ]);
+      return {
+        records: records.map((record) => serialize(type, { ...record, id: encodeSnapshotId(record.userId, record.period) })),
+        total,
+      };
+    }
     case "pharma_stock": {
       const [records, total] = await Promise.all([
         prisma.stockSnapshot.findMany({ where, orderBy: { deletedAt: "desc" }, skip, take }),
@@ -617,6 +739,16 @@ async function isOwnedTrashedRecord(
       return Boolean(await prisma.salesLine.findFirst({ where, select: { id: true } }));
     case "pharma_receivable":
       return Boolean(await prisma.receivable.findFirst({ where, select: { id: true } }));
+    case "pharma_ar_snapshot": {
+      const key = decodeSnapshotId(id);
+      if (!key || key.userId !== session.user.id) return false;
+      return Boolean(await prisma.receivableSnapshot.findFirst({ where: { ...key, ...onlyDeleted }, select: { period: true } }));
+    }
+    case "pharma_ap_snapshot": {
+      const key = decodeSnapshotId(id);
+      if (!key || key.userId !== session.user.id) return false;
+      return Boolean(await prisma.purchasePayableSnapshot.findFirst({ where: { ...key, ...onlyDeleted }, select: { period: true } }));
+    }
     case "pharma_stock":
       return Boolean(await prisma.stockSnapshot.findFirst({ where, select: { id: true } }));
     case "pharma_movement":
@@ -645,105 +777,181 @@ async function restoreRecord(
   type: TrashType,
   ids: string[],
   userId: string,
+  dateQuery: ReturnType<typeof dateRangeWhere> = {},
 ) {
-  const where = { id: { in: ids }, ...onlyDeleted };
+  if (ids.length === 0) return { count: 0 };
   const data = restoreData(userId);
+  const deletedFilter = deletedWhere(dateQuery);
+  let totalCount = 0;
 
-  switch (type) {
-    case "customers": {
-      const result = await prisma.customer.updateMany({ where, data });
-      await prisma.demandRecord.updateMany({
-        where: { customerId: { in: ids }, deletedReason: "Deleted along with customer", ...onlyDeleted },
-        data: restoreData(userId),
-      });
-      return result;
+  if (type === "pharma_ar_snapshot" || type === "pharma_ap_snapshot") {
+    const keys = snapshotKeysFromIds(ids);
+    for (const batch of chunkArray(keys)) {
+      const where = { OR: batch, ...deletedFilter };
+      const res = type === "pharma_ar_snapshot"
+        ? await prisma.receivableSnapshot.updateMany({ where, data: { deletedAt: null } })
+        : await prisma.purchasePayableSnapshot.updateMany({ where, data: { deletedAt: null } });
+      totalCount += res.count;
     }
-    case "sales":
-      return prisma.demandRecord.updateMany({ where, data });
-    case "finance":
-      return prisma.businessReport.updateMany({ where, data });
-    case "products":
-      return prisma.product.updateMany({ where, data });
-    case "deals":
-      return prisma.deal.updateMany({ where, data });
-    case "expenses":
-      return prisma.expense.updateMany({ where, data });
-    case "financeEntries":
-      return prisma.financeEntry.updateMany({ where, data });
-    case "marketing":
-      return prisma.marketingMetric.updateMany({ where, data });
-    case "pharma_supplier":
-      return prisma.supplier.updateMany({ where, data });
-    case "pharma_product":
-      return prisma.pharmaProduct.updateMany({ where, data });
-    case "pharma_po":
-      return prisma.purchaseOrder.updateMany({ where, data });
-    case "pharma_invoice":
-      return prisma.purchaseInvoice.updateMany({ where, data });
-    case "pharma_sales":
-      return prisma.salesLine.updateMany({ where, data });
-    case "pharma_receivable":
-      return prisma.receivable.updateMany({ where, data });
-    case "pharma_stock":
-      return prisma.stockSnapshot.updateMany({ where, data });
-    case "pharma_movement":
-      return prisma.stockMovement.updateMany({ where, data });
-    case "pharma_expiry":
-      return prisma.expiryLot.updateMany({ where, data });
-    case "pharma_return":
-      return prisma.stockReturn.updateMany({ where, data });
-    case "pharma_storein":
-      return prisma.storeInLot.updateMany({ where, data });
+    if (totalCount > 0) await notifyPharmacyUsers(keys.map((k) => k.userId));
+    return { count: totalCount };
   }
+
+  for (const batch of chunkArray(ids)) {
+    const where = { id: { in: batch }, ...deletedFilter };
+    switch (type) {
+      case "customers": {
+        const result = await prisma.customer.updateMany({ where, data });
+        await prisma.demandRecord.updateMany({
+          where: { customerId: { in: batch }, deletedReason: "Deleted along with customer", ...onlyDeleted },
+          data: restoreData(userId),
+        });
+        totalCount += result.count;
+        break;
+      }
+      case "sales":
+        totalCount += (await prisma.demandRecord.updateMany({ where, data })).count;
+        break;
+      case "finance":
+        totalCount += (await prisma.businessReport.updateMany({ where, data })).count;
+        break;
+      case "products":
+        totalCount += (await prisma.product.updateMany({ where, data })).count;
+        break;
+      case "deals":
+        totalCount += (await prisma.deal.updateMany({ where, data })).count;
+        break;
+      case "expenses":
+        totalCount += (await prisma.expense.updateMany({ where, data })).count;
+        break;
+      case "financeEntries":
+        totalCount += (await prisma.financeEntry.updateMany({ where, data })).count;
+        break;
+      case "marketing":
+        totalCount += (await prisma.marketingMetric.updateMany({ where, data })).count;
+        break;
+      case "pharma_supplier":
+        totalCount += (await prisma.supplier.updateMany({ where, data })).count;
+        break;
+      case "pharma_product":
+        totalCount += (await prisma.pharmaProduct.updateMany({ where, data })).count;
+        break;
+      case "pharma_po":
+        totalCount += (await prisma.purchaseOrder.updateMany({ where, data })).count;
+        break;
+      case "pharma_invoice":
+        totalCount += (await prisma.purchaseInvoice.updateMany({ where, data })).count;
+        break;
+      case "pharma_sales":
+        totalCount += (await prisma.salesLine.updateMany({ where, data })).count;
+        break;
+      case "pharma_receivable":
+        totalCount += (await prisma.receivable.updateMany({ where, data })).count;
+        break;
+      case "pharma_stock":
+        totalCount += (await prisma.stockSnapshot.updateMany({ where, data })).count;
+        break;
+      case "pharma_movement":
+        totalCount += (await prisma.stockMovement.updateMany({ where, data })).count;
+        break;
+      case "pharma_expiry":
+        totalCount += (await prisma.expiryLot.updateMany({ where, data })).count;
+        break;
+      case "pharma_return":
+        totalCount += (await prisma.stockReturn.updateMany({ where, data })).count;
+        break;
+      case "pharma_storein":
+        totalCount += (await prisma.storeInLot.updateMany({ where, data })).count;
+        break;
+    }
+  }
+  return { count: totalCount };
 }
 
 async function permanentlyDeleteRecord(type: TrashType, ids: string[]) {
-  const where = { id: { in: ids }, ...onlyDeleted };
+  if (ids.length === 0) return { count: 0 };
+  let totalCount = 0;
 
-  switch (type) {
-    case "customers": {
-      await prisma.demandRecord.deleteMany({
-        where: { customerId: { in: ids }, deletedReason: "Deleted along with customer", ...onlyDeleted },
-      });
-      return prisma.customer.deleteMany({ where });
+  if (type === "pharma_ar_snapshot" || type === "pharma_ap_snapshot") {
+    const keys = snapshotKeysFromIds(ids);
+    for (const batch of chunkArray(keys)) {
+      const where = { OR: batch, ...onlyDeleted };
+      const res = type === "pharma_ar_snapshot"
+        ? await prisma.receivableSnapshot.deleteMany({ where })
+        : await prisma.purchasePayableSnapshot.deleteMany({ where });
+      totalCount += res.count;
     }
-    case "sales":
-      return prisma.demandRecord.deleteMany({ where });
-    case "finance":
-      return prisma.businessReport.deleteMany({ where });
-    case "products":
-      return prisma.product.deleteMany({ where });
-    case "deals":
-      return prisma.deal.deleteMany({ where });
-    case "expenses":
-      return prisma.expense.deleteMany({ where });
-    case "financeEntries":
-      return prisma.financeEntry.deleteMany({ where });
-    case "marketing":
-      return prisma.marketingMetric.deleteMany({ where });
-    case "pharma_supplier":
-      return prisma.supplier.deleteMany({ where });
-    case "pharma_product":
-      return prisma.pharmaProduct.deleteMany({ where });
-    case "pharma_po":
-      return prisma.purchaseOrder.deleteMany({ where });
-    case "pharma_invoice":
-      return prisma.purchaseInvoice.deleteMany({ where });
-    case "pharma_sales":
-      return prisma.salesLine.deleteMany({ where });
-    case "pharma_receivable":
-      return prisma.receivable.deleteMany({ where });
-    case "pharma_stock":
-      return prisma.stockSnapshot.deleteMany({ where });
-    case "pharma_movement":
-      return prisma.stockMovement.deleteMany({ where });
-    case "pharma_expiry":
-      return prisma.expiryLot.deleteMany({ where });
-    case "pharma_return":
-      return prisma.stockReturn.deleteMany({ where });
-    case "pharma_storein":
-      return prisma.storeInLot.deleteMany({ where });
+    if (totalCount > 0) await notifyPharmacyUsers(keys.map((k) => k.userId));
+    return { count: totalCount };
   }
+
+  for (const batch of chunkArray(ids)) {
+    const where = { id: { in: batch }, ...onlyDeleted };
+    switch (type) {
+      case "customers": {
+        await prisma.demandRecord.deleteMany({
+          where: { customerId: { in: batch }, deletedReason: "Deleted along with customer", ...onlyDeleted },
+        });
+        totalCount += (await prisma.customer.deleteMany({ where })).count;
+        break;
+      }
+      case "sales":
+        totalCount += (await prisma.demandRecord.deleteMany({ where })).count;
+        break;
+      case "finance":
+        totalCount += (await prisma.businessReport.deleteMany({ where })).count;
+        break;
+      case "products":
+        totalCount += (await prisma.product.deleteMany({ where })).count;
+        break;
+      case "deals":
+        totalCount += (await prisma.deal.deleteMany({ where })).count;
+        break;
+      case "expenses":
+        totalCount += (await prisma.expense.deleteMany({ where })).count;
+        break;
+      case "financeEntries":
+        totalCount += (await prisma.financeEntry.deleteMany({ where })).count;
+        break;
+      case "marketing":
+        totalCount += (await prisma.marketingMetric.deleteMany({ where })).count;
+        break;
+      case "pharma_supplier":
+        totalCount += (await prisma.supplier.deleteMany({ where })).count;
+        break;
+      case "pharma_product":
+        totalCount += (await prisma.pharmaProduct.deleteMany({ where })).count;
+        break;
+      case "pharma_po":
+        totalCount += (await prisma.purchaseOrder.deleteMany({ where })).count;
+        break;
+      case "pharma_invoice":
+        totalCount += (await prisma.purchaseInvoice.deleteMany({ where })).count;
+        break;
+      case "pharma_sales":
+        totalCount += (await prisma.salesLine.deleteMany({ where })).count;
+        break;
+      case "pharma_receivable":
+        totalCount += (await prisma.receivable.deleteMany({ where })).count;
+        break;
+      case "pharma_stock":
+        totalCount += (await prisma.stockSnapshot.deleteMany({ where })).count;
+        break;
+      case "pharma_movement":
+        totalCount += (await prisma.stockMovement.deleteMany({ where })).count;
+        break;
+      case "pharma_expiry":
+        totalCount += (await prisma.expiryLot.deleteMany({ where })).count;
+        break;
+      case "pharma_return":
+        totalCount += (await prisma.stockReturn.deleteMany({ where })).count;
+        break;
+      case "pharma_storein":
+        totalCount += (await prisma.storeInLot.deleteMany({ where })).count;
+        break;
+    }
+  }
+  return { count: totalCount };
 }
 
 export async function GET(req: NextRequest) {
@@ -789,6 +997,100 @@ export async function GET(req: NextRequest) {
   });
 }
 
+async function listTrashedIdsWhere(type: TrashType, where: Record<string, unknown>): Promise<string[]> {
+  switch (type) {
+    case "customers":
+      return (await prisma.customer.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "sales":
+      return (await prisma.demandRecord.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "finance":
+      return (await prisma.businessReport.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "products":
+      return (await prisma.product.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "deals":
+      return (await prisma.deal.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "expenses":
+      return (await prisma.expense.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "financeEntries":
+      return (await prisma.financeEntry.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "marketing":
+      return (await prisma.marketingMetric.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_supplier":
+      return (await prisma.supplier.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_product":
+      return (await prisma.pharmaProduct.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_po":
+      return (await prisma.purchaseOrder.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_invoice":
+      return (await prisma.purchaseInvoice.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_sales":
+      return (await prisma.salesLine.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_receivable":
+      return (await prisma.receivable.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_ar_snapshot":
+      return (await prisma.receivableSnapshot.findMany({ where, select: { userId: true, period: true } })).map((r) =>
+        encodeSnapshotId(r.userId, r.period),
+      );
+    case "pharma_ap_snapshot":
+      return (await prisma.purchasePayableSnapshot.findMany({ where, select: { userId: true, period: true } })).map((r) =>
+        encodeSnapshotId(r.userId, r.period),
+      );
+    case "pharma_stock":
+      return (await prisma.stockSnapshot.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_movement":
+      return (await prisma.stockMovement.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_expiry":
+      return (await prisma.expiryLot.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_return":
+      return (await prisma.stockReturn.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_storein":
+      return (await prisma.storeInLot.findMany({ where, select: { id: true } })).map((r) => r.id);
+  }
+}
+
+async function listOwnedTrashedIds(
+  type: TrashType,
+  session: TrashSession,
+  dateQuery: ReturnType<typeof dateRangeWhere>,
+): Promise<string[]> {
+  return listTrashedIdsWhere(type, { ...scopedWhere(type, session), ...deletedWhere(dateQuery) });
+}
+
+async function filterTrashedIdsByDate(
+  type: TrashType,
+  candidateIds: string[],
+  dateQuery: ReturnType<typeof dateRangeWhere>,
+): Promise<string[]> {
+  const matched: string[] = [];
+  const deletedFilter = deletedWhere(dateQuery);
+  if (type === "pharma_ar_snapshot" || type === "pharma_ap_snapshot") {
+    const keys = snapshotKeysFromIds(candidateIds);
+    for (const batch of chunkArray(keys)) {
+      matched.push(...(await listTrashedIdsWhere(type, { OR: batch, ...deletedFilter })));
+    }
+    return matched;
+  }
+  for (const batch of chunkArray(candidateIds)) {
+    matched.push(...(await listTrashedIdsWhere(type, { id: { in: batch }, ...deletedFilter })));
+  }
+  return matched;
+}
+
+async function resolveRestoreRequests(
+  recordType: TrashType,
+  recordIds: string[],
+  status: "approved" | "rejected",
+  resolvedByUserId: string,
+) {
+  const resolvedAt = new Date();
+  for (const batch of chunkArray(recordIds)) {
+    await prisma.restoreRequest.updateMany({
+      where: { recordType, recordId: { in: batch }, status: "pending" },
+      data: { status, resolvedAt, resolvedByUserId },
+    });
+  }
+}
+
 export async function POST(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -807,146 +1109,27 @@ export async function POST(req: NextRequest) {
     }
 
     const types: readonly TrashType[] = bulkType === "all" ? trashTypes : [bulkType];
-    const data = restoreData(session.user.id);
     const dateQuery = dateRangeWhere(dateFrom, dateTo);
 
-    // Sequential per-type writes instead of one 8-table transaction: a single
-    // interactive transaction times out on serverless (P2028) once trash
-    // grows. Each updateMany is atomic on its own; counts are reported so a
-    // partial run is visible and safely retryable (idempotent).
+    // Sequential per-type chunked writes instead of one huge interactive transaction.
     const restoredByType: Record<string, number> = {};
     try {
       for (const t of types) {
-        const where = { ...scopedWhere(t, session), ...onlyDeleted, ...dateQuery };
-        let ids: string[];
-        let restored = 0;
-
-        switch (t) {
-          case "customers": {
-            const customers = await prisma.customer.findMany({ where, select: { id: true } });
-            ids = customers.map((customer) => customer.id);
-            restored = (await prisma.customer.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            await prisma.demandRecord.updateMany({
-              where: {
-                customerId: { in: ids },
-                deletedReason: "Deleted along with customer",
-                ...onlyDeleted,
-              },
-              data,
-            });
-            break;
-          }
-          case "sales":
-            ids = (await prisma.demandRecord.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.demandRecord.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "finance":
-            ids = (await prisma.businessReport.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.businessReport.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "products":
-            ids = (await prisma.product.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.product.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "deals":
-            ids = (await prisma.deal.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.deal.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "expenses":
-            ids = (await prisma.expense.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.expense.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "financeEntries":
-            ids = (await prisma.financeEntry.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.financeEntry.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "marketing":
-            ids = (await prisma.marketingMetric.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.marketingMetric.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_supplier":
-            ids = (await prisma.supplier.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.supplier.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_product":
-            ids = (await prisma.pharmaProduct.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.pharmaProduct.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_po":
-            ids = (await prisma.purchaseOrder.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.purchaseOrder.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_invoice":
-            ids = (await prisma.purchaseInvoice.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.purchaseInvoice.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_sales":
-            ids = (await prisma.salesLine.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.salesLine.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_receivable":
-            ids = (await prisma.receivable.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.receivable.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_stock":
-            ids = (await prisma.stockSnapshot.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.stockSnapshot.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_movement":
-            ids = (await prisma.stockMovement.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.stockMovement.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_expiry":
-            ids = (await prisma.expiryLot.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.expiryLot.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_return":
-            ids = (await prisma.stockReturn.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.stockReturn.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-          case "pharma_storein":
-            ids = (await prisma.storeInLot.findMany({ where, select: { id: true } })).map((record) => record.id);
-            restored = (await prisma.storeInLot.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            break;
-        }
-        // Admins restore on behalf of requesters too: include trashed rows
-        // with a pending restore request (only trashed rows are affected —
-        // the update below re-applies ...onlyDeleted).
+        const ownedIds = await listOwnedTrashedIds(t, session, dateQuery);
         const requested = await prisma.restoreRequest.findMany({
           where: { recordType: t, status: "pending" },
           select: { recordId: true },
         });
-        if (requested.length > 0) {
-          ids = [...new Set([...ids, ...requested.map((r) => r.recordId)])];
-          if (t === "customers") {
-            // The customers cascade above ran for owned ids only; extend it
-            // to requested rows (already-restored rows are skipped by
-            // ...onlyDeleted, so this is a no-op for them).
-            restored += (await prisma.customer.updateMany({ where: { id: { in: ids }, ...onlyDeleted }, data })).count;
-            await prisma.demandRecord.updateMany({
-              where: {
-                customerId: { in: ids },
-                deletedReason: "Deleted along with customer",
-                ...onlyDeleted,
-              },
-              data,
-            });
-          } else {
-            // restoreRecord re-applies ...onlyDeleted, so already-restored
-            // rows are a no-op and counted only once above.
-            restored += (await restoreRecord(t, ids, session.user.id)).count;
-          }
-        }
+        const requestedIds = requested.map((r) => r.recordId);
+        const matchingRequestedIds =
+          requestedIds.length > 0 && dateQuery.deletedAt
+            ? await filterTrashedIdsByDate(t, requestedIds, dateQuery)
+            : requestedIds;
+        const allIds = [...new Set([...ownedIds, ...matchingRequestedIds])];
+        const restored = (await restoreRecord(t, allIds, session.user.id, dateQuery)).count;
         restoredByType[t] = restored;
-        if (ids.length > 0) {
-          await prisma.restoreRequest.updateMany({
-            where: { recordType: t, recordId: { in: ids }, status: "pending" },
-            data: {
-              status: "approved",
-              resolvedAt: new Date(),
-              resolvedByUserId: session.user.id,
-            },
-          });
+        if (allIds.length > 0) {
+          await resolveRestoreRequests(t, allIds, "approved", session.user.id);
         }
       }
     } catch (error) {
@@ -970,89 +1153,17 @@ export async function POST(req: NextRequest) {
     const dateQuery = dateRangeWhere(dateFrom, dateTo);
 
     for (const t of types) {
-      const where = { ...scopedWhere(t, session), ...onlyDeleted, ...dateQuery };
-      let records: { id: string }[] = [];
-      switch (t) {
-        case "customers":
-          records = await prisma.customer.findMany({ where, select: { id: true } });
-          break;
-        case "sales":
-          records = await prisma.demandRecord.findMany({ where, select: { id: true } });
-          break;
-        case "finance":
-          records = await prisma.businessReport.findMany({ where, select: { id: true } });
-          break;
-        case "products":
-          records = await prisma.product.findMany({ where, select: { id: true } });
-          break;
-        case "deals":
-          records = await prisma.deal.findMany({ where, select: { id: true } });
-          break;
-        case "expenses":
-          records = await prisma.expense.findMany({ where, select: { id: true } });
-          break;
-        case "financeEntries":
-          records = await prisma.financeEntry.findMany({ where, select: { id: true } });
-          break;
-          case "marketing":
-            records = await prisma.marketingMetric.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_supplier":
-            records = await prisma.supplier.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_product":
-            records = await prisma.pharmaProduct.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_po":
-            records = await prisma.purchaseOrder.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_invoice":
-            records = await prisma.purchaseInvoice.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_sales":
-            records = await prisma.salesLine.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_receivable":
-            records = await prisma.receivable.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_stock":
-            records = await prisma.stockSnapshot.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_movement":
-            records = await prisma.stockMovement.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_expiry":
-            records = await prisma.expiryLot.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_return":
-            records = await prisma.stockReturn.findMany({ where, select: { id: true } });
-            break;
-          case "pharma_storein":
-            records = await prisma.storeInLot.findMany({ where, select: { id: true } });
-            break;
-      }
-
-      if (records.length > 0) {
-        await Promise.all(
-          records.map((r) =>
-            prisma.restoreRequest.upsert({
-              where: {
-                recordType_recordId_requestedByUserId_status: {
-                  recordType: t,
-                  recordId: r.id,
-                  requestedByUserId: session.user.id,
-                  status: "pending",
-                },
-              },
-              update: { updatedAt: new Date() },
-              create: {
-                recordType: t,
-                recordId: r.id,
-                requestedByUserId: session.user.id,
-              },
-            })
-          )
-        );
+      const ids = await listOwnedTrashedIds(t, session, dateQuery);
+      for (const batch of chunkArray(ids)) {
+        await prisma.restoreRequest.createMany({
+          data: batch.map((recordId) => ({
+            recordType: t,
+            recordId,
+            requestedByUserId: session.user.id,
+            status: "pending",
+          })),
+          skipDuplicates: true,
+        });
       }
     }
 
@@ -1064,69 +1175,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "request_restore") {
-    const where = { id, ...trashWhere(type, session, null, null) };
-    let exists = false;
-
-    switch (type) {
-      case "customers":
-        exists = Boolean(await prisma.customer.findFirst({ where, select: { id: true } }));
-        break;
-      case "sales":
-        exists = Boolean(await prisma.demandRecord.findFirst({ where, select: { id: true } }));
-        break;
-        case "finance":
-          exists = Boolean(await prisma.businessReport.findFirst({ where, select: { id: true } }));
-          break;
-        case "financeEntries":
-          exists = Boolean(await prisma.financeEntry.findFirst({ where, select: { id: true } }));
-          break;
-      case "products":
-        exists = Boolean(await prisma.product.findFirst({ where, select: { id: true } }));
-        break;
-      case "deals":
-        exists = Boolean(await prisma.deal.findFirst({ where, select: { id: true } }));
-        break;
-      case "expenses":
-        exists = Boolean(await prisma.expense.findFirst({ where, select: { id: true } }));
-        break;
-      case "marketing":
-        exists = Boolean(await prisma.marketingMetric.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_supplier":
-        exists = Boolean(await prisma.supplier.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_product":
-        exists = Boolean(await prisma.pharmaProduct.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_po":
-        exists = Boolean(await prisma.purchaseOrder.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_invoice":
-        exists = Boolean(await prisma.purchaseInvoice.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_sales":
-        exists = Boolean(await prisma.salesLine.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_receivable":
-        exists = Boolean(await prisma.receivable.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_stock":
-        exists = Boolean(await prisma.stockSnapshot.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_movement":
-        exists = Boolean(await prisma.stockMovement.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_expiry":
-        exists = Boolean(await prisma.expiryLot.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_return":
-        exists = Boolean(await prisma.stockReturn.findFirst({ where, select: { id: true } }));
-        break;
-      case "pharma_storein":
-        exists = Boolean(await prisma.storeInLot.findFirst({ where, select: { id: true } }));
-        break;
-    }
-
+    const exists = await isOwnedTrashedRecord(type, session, id);
     if (!exists) {
       return NextResponse.json({ message: "Trash record not found or access denied" }, { status: 404 });
     }
@@ -1158,10 +1207,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: "Admin access required to restore records" }, { status: 403 });
   }
 
-  if (!isTrashType(type) || typeof id !== "string") {
-    return NextResponse.json({ message: "Invalid trash record" }, { status: 400 });
-  }
-
   // Admins may restore their own rows freely; foreign rows only when a
   // pending restore request names them (ID guessing alone is not enough).
   const owned = await isOwnedTrashedRecord(type, session, id);
@@ -1170,14 +1215,7 @@ export async function POST(req: NextRequest) {
   }
 
   const result = await restoreRecord(type, [id], session.user.id);
-  await prisma.restoreRequest.updateMany({
-    where: { recordType: type, recordId: id, status: "pending" },
-    data: {
-      status: "approved",
-      resolvedAt: new Date(),
-      resolvedByUserId: session.user.id,
-    },
-  });
+  await resolveRestoreRequests(type, [id], "approved", session.user.id);
   return NextResponse.json({ success: true, restored: result.count });
 }
 
@@ -1204,111 +1242,14 @@ export async function DELETE(req: NextRequest) {
     const types: readonly TrashType[] = bulkType === "all" ? trashTypes : [bulkType];
     const dateQuery = dateRangeWhere(dateFrom, dateTo);
 
-    // Sequential per-type deletes instead of one 8-table transaction: a
-    // single interactive transaction times out on serverless (P2028) once
-    // trash grows, surfacing as a generic "Request failed". Each deleteMany
-    // is atomic on its own; counts are reported so a partial run is visible
-    // and safely retryable (idempotent — only ...onlyDeleted rows match).
     const deletedByType: Record<string, number> = {};
     try {
       for (const t of types) {
-        const where = { ...scopedWhere(t, session), ...onlyDeleted, ...dateQuery };
-        let ids: string[];
-        let deleted = 0;
-
-        switch (t) {
-          case "customers": {
-            const customers = await prisma.customer.findMany({ where, select: { id: true } });
-            ids = customers.map((customer) => customer.id);
-            await prisma.demandRecord.deleteMany({
-              where: { customerId: { in: ids }, deletedReason: "Deleted along with customer", ...onlyDeleted },
-            });
-            deleted = (await prisma.customer.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          }
-          case "sales":
-            ids = (await prisma.demandRecord.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.demandRecord.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "finance":
-            ids = (await prisma.businessReport.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.businessReport.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "products":
-            ids = (await prisma.product.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.product.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "deals":
-            ids = (await prisma.deal.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.deal.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "expenses":
-            ids = (await prisma.expense.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.expense.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "financeEntries":
-            ids = (await prisma.financeEntry.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.financeEntry.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "marketing":
-            ids = (await prisma.marketingMetric.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.marketingMetric.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_supplier":
-            ids = (await prisma.supplier.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.supplier.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_product":
-            ids = (await prisma.pharmaProduct.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.pharmaProduct.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_po":
-            ids = (await prisma.purchaseOrder.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.purchaseOrder.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_invoice":
-            ids = (await prisma.purchaseInvoice.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.purchaseInvoice.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_sales":
-            ids = (await prisma.salesLine.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.salesLine.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_receivable":
-            ids = (await prisma.receivable.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.receivable.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_stock":
-            ids = (await prisma.stockSnapshot.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.stockSnapshot.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_movement":
-            ids = (await prisma.stockMovement.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.stockMovement.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_expiry":
-            ids = (await prisma.expiryLot.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.expiryLot.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_return":
-            ids = (await prisma.stockReturn.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.stockReturn.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-          case "pharma_storein":
-            ids = (await prisma.storeInLot.findMany({ where, select: { id: true } })).map((record) => record.id);
-            deleted = (await prisma.storeInLot.deleteMany({ where: { id: { in: ids }, ...onlyDeleted } })).count;
-            break;
-        }
+        const ids = await listOwnedTrashedIds(t, session, dateQuery);
+        const deleted = (await permanentlyDeleteRecord(t, ids)).count;
         deletedByType[t] = deleted;
         if (ids.length > 0) {
-          await prisma.restoreRequest.updateMany({
-            where: { recordType: t, recordId: { in: ids }, status: "pending" },
-            data: {
-              status: "rejected",
-              resolvedAt: new Date(),
-              resolvedByUserId: session.user.id,
-            },
-          });
+          await resolveRestoreRequests(t, ids, "rejected", session.user.id);
         }
       }
     } catch (error) {
@@ -1343,13 +1284,6 @@ export async function DELETE(req: NextRequest) {
   }
 
   const result = await permanentlyDeleteRecord(type, [id]);
-  await prisma.restoreRequest.updateMany({
-    where: { recordType: type, recordId: id, status: "pending" },
-    data: {
-      status: "rejected",
-      resolvedAt: new Date(),
-      resolvedByUserId: session.user.id,
-    },
-  });
+  await resolveRestoreRequests(type, [id], "rejected", session.user.id);
   return NextResponse.json({ success: true, deleted: result.count });
 }
