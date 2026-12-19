@@ -169,11 +169,11 @@ export default function TrashPage() {
         </div>
 
         <div className="rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800 md:flex-row md:items-end">
+          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800 md:flex-row md:flex-wrap md:items-end">
             <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold uppercase text-slate-500">Record Type</label>
               <Select value={type} onValueChange={handleTypeChange}>
-                <SelectTrigger className="h-9 w-full min-w-52 bg-card md:w-56">
+                <SelectTrigger className="h-9 w-full bg-card md:w-56">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-card">
@@ -230,24 +230,22 @@ export default function TrashPage() {
             </div>
 
             {canRestore && (
-              <div className="flex items-center gap-2 md:ml-auto w-full md:w-auto mt-4 md:mt-0">
-                {canRestore && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-9 gap-1 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300 dark:hover:bg-emerald-950/40 cursor-pointer w-full md:w-auto font-bold"
-                    disabled={records.length === 0 || restoreAllMutation.isPending}
-                    onClick={() => setShowRestoreAllConfirm(true)}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Restore All
-                  </Button>
-                )}
+              <div className="flex shrink-0 items-center gap-2 w-full md:ml-auto md:w-auto">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1 rounded-lg border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300 dark:hover:bg-emerald-950/40 cursor-pointer w-full md:w-auto font-bold"
+                  disabled={records.length === 0 || restoreAllMutation.isPending}
+                  onClick={() => setShowRestoreAllConfirm(true)}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restore All
+                </Button>
               </div>
             )}
 
             {!canRestore && (
-              <div className="flex items-center gap-2 md:ml-auto w-full md:w-auto mt-4 md:mt-0">
+              <div className="flex shrink-0 items-center gap-2 w-full md:ml-auto md:w-auto">
                 <Button
                   variant="outline"
                   size="sm"
@@ -262,7 +260,7 @@ export default function TrashPage() {
             )}
           </div>
 
-          <div className="min-h-96">
+          <div className="min-h-96 overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
