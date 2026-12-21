@@ -1508,7 +1508,14 @@ export async function importSalesSheet(
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
   const rows = channel === "MAEI" ? parseMaEiSheet(sheet, userId) : channel === "MEGA" ? parseMegaSheet(sheet, userId) : parseIStockSalesSheet(sheet,userId);
-  const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
+  return importSalesRows(userId, sheet.sheetName, sourceFileName, channel, rows, opts);
+}
+
+export async function importSalesRows(
+  userId: string, sheetName: string, sourceFileName: string,
+  channel: ParsedSale["channel"], rows: ParsedSale[], opts?: { overwrite?: boolean },
+): Promise<ImportSummary> {
+  const ctx = createImportCtx(userId, sourceFileName, sheetName, opts?.overwrite);
   await bulkEnsureProducts(
     ctx,
     rows.filter((r) => r.itemCode).map((r) => ({ code: r.itemCode, name: r.itemName, principal: r.principal })),
@@ -1525,7 +1532,7 @@ export async function importSalesSheet(
       saleQty: r.saleQty, focQty: r.focQty, returnQty: r.returnQty,
       unitPrice: r.unitPrice, amount: r.amount, discountRate: r.discountRate,
       principal: r.principal, tspArea: r.tspArea,
-      sourceFileName, sourceSheet: sheet.sheetName,
+      sourceFileName, sourceSheet: sheetName,
     };
     entries.push({
       rowIdx, importKey: r.importKey,

@@ -492,7 +492,7 @@ export interface PharmacyImportBatch {
   overwrite: boolean; status: string; startedAt: string; completedAt: string | null;
   createdCount: number; updatedCount: number; removedCount: number; restoredCount: number;
   errorMessage: string | null;
-  summaries?: Array<{sheetName:string;kind:string;total:number;created:number;updated:number;skipped:number;errors:Array<{row:number;reason:string}>}> | null;
+  summaries?: Array<{salesComparison?:{before:number;after:number;difference:number};sheetName:string;kind:string;total:number;created:number;updated:number;skipped:number;errors:Array<{row:number;reason:string}>}> | null;
 }
 export interface PharmacyImportChange {
   id: string; entity: string; recordLabel: string; kind: string; sourceSheet: string | null;
@@ -549,5 +549,32 @@ export function useMegaCustomers(period: string, search: string, page: number) {
     queryKey: [...megaKey, period, search, page],
     queryFn: ({ signal }) => getJson<{ total: number; rows: ReturnType<typeof import("@/lib/mega-mapping").megaCustomers> }>(
       `${megaUrl}?${periodQuery(period)}&q=${encodeURIComponent(search)}&page=${page}`, signal),
+  });
+}
+
+type SalesUploadResult =
+  | { rows: import("@/lib/consolidated-sales").SalesPreview[]; token: string }
+  | { batchId: string; created: number };
+
+export function useConsolidatedSales() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, token, ids = [], upgrades = [] }: { file: File; token?: string; ids?: string[]; upgrades?: string[] }) => {
+      const body = new FormData();
+      body.set("file", file);
+      body.set("mode", token ? "confirm" : "preview");
+      if (token) body.set("token", token);
+      for (const id of ids) body.append("id", id);
+      for (const id of upgrades) body.append("upgrade", id);
+      const response = await fetch("/api/pharmacy/consolidated-sales", { method: "POST", body });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        throw Object.assign(new Error(problem?.message ?? "Sales import failed."), { status: response.status });
+      }
+      return response.json() as Promise<SalesUploadResult>;
+    },
+    onSuccess: result => {
+      if ("batchId" in result) void client.invalidateQueries({ queryKey: pharmacyKeys.all });
+    },
   });
 }
