@@ -488,7 +488,6 @@ export function parsePOSheet(sheet: SheetRef, userId: string): ParsedPO[] {
   });
   const groups = new Map<string, Set<string>>();
   return rows.flatMap(row => {
-    if (!row.legacyImportKey) return [row];
     const { legacyImportKey, ...line } = row;
     const signature = JSON.stringify({ ...line, itemName: normalizeName(line.itemName) });
     const seen = groups.get(row.importKey) ?? new Set<string>();
@@ -1215,7 +1214,7 @@ export async function importPOSheet(
     }
   };
   const period = sourcePeriod(sourceFileName);
-  const groupKey = (key: string) => key.startsWith("ph:po-name:") ? key.replace(/:line:\d+$/, "") : key;
+  const groupKey = (key: string) => key.replace(/:line:\d+$/, "");
   const supersededReason = "Superseded by newer monthly PO source";
   const newerKeys = new Set<string>();
   const restorableKeys = new Set<string>();
@@ -1240,7 +1239,9 @@ export async function importPOSheet(
     for (const row of existing) {
       if (!row.importKey || !acceptedGroups.has(groupKey(row.importKey))) continue;
       if (row.deletedReason === supersededReason && incoming.has(row.importKey)) restorableKeys.add(row.importKey);
-      if (sourcePeriod(row.sourceFileName) >= period) continue;
+      const previousPeriod = sourcePeriod(row.sourceFileName);
+      if (previousPeriod === period && !opts?.overwrite) continue;
+      if (previousPeriod > period) continue;
       if (incoming.has(row.importKey)) newerKeys.add(row.importKey);
       else if (!row.deletedAt) archive.push(row.id);
     }
@@ -1611,13 +1612,38 @@ export async function importMovementSheet(
     opsFor(userId, pharmacyImportDb().stockMovement));
 }
 
+// Preview and write must agree. Never let row order select a conflicting value.
+export function reviewStockRows<T extends ParsedMinMax | ParsedStoreIn>(input: T[]) {
+  const unique = new Map<string, T>();
+  const conflicts = new Set<string>();
+  function signature(row: T) {
+    // Balance is informational only. This importer writes product levels.
+    return "itemCode" in row
+      ? JSON.stringify([normalizeName(row.itemName), row.minQty, row.maxQty])
+      : JSON.stringify(row);
+  }
+  for (const row of input) {
+    if ("itemCode" in row && isStockArtifact(row.itemCode, row.itemName)) continue;
+    const first = unique.get(row.importKey);
+    if (!first) unique.set(row.importKey, row);
+    else if (signature(first) !== signature(row)) conflicts.add(row.importKey);
+  }
+  const rows = Array.from(unique.values()).filter(row => !conflicts.has(row.importKey));
+  const labels = Array.from(conflicts, key => {
+    const row = unique.get(key)!;
+    return "itemCode" in row ? row.itemCode : [row.itemName, row.batchNo, row.expDate?.toISOString().slice(0, 10)].filter(Boolean).join(" · ");
+  });
+  return { rows, conflicts: labels, skipped: input.length - rows.length };
+}
+
 export async function importMinMaxSheet(
   userId: string,
   sheet: SheetRef,
   sourceFileName: string,
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
-  const rows = parseMinMaxSheet(sheet, userId);
+  const parsed = parseMinMaxSheet(sheet, userId);
+  const { rows, skipped } = reviewStockRows(parsed);
   const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
   await bulkEnsureProducts(
     ctx,
@@ -1634,8 +1660,8 @@ export async function importMinMaxSheet(
   }
   const enriched = levels.length > 0 ? await bulkSetMinMax(ctx, levels) : 0;
   return {
-    kind: "minmax", sheetName: ctx.sheetName, total: rows.length,
-    created: enriched, updated: 0, skipped: rows.length - levels.length, errors: [],
+    kind: "minmax", sheetName: ctx.sheetName, total: parsed.length,
+    created: enriched, updated: 0, skipped: skipped + rows.length - enriched, errors: [],
   };
 }
 
@@ -1705,7 +1731,8 @@ export async function importStoreInSheet(
   sourceFileName: string,
   opts?: { overwrite?: boolean },
 ): Promise<ImportSummary> {
-  const rows = parseStoreInSheet(sheet, userId);
+  const parsed = parseStoreInSheet(sheet, userId);
+  const { rows, skipped } = reviewStockRows(parsed);
   const ctx = createImportCtx(userId, sourceFileName, sheet.sheetName, opts?.overwrite);
   const entries: Array<BulkEntry<Prisma.StoreInLotCreateManyInput, Prisma.StoreInLotUpdateInput>> = [];
   for (const [rowIdx, r] of rows.entries()) {
@@ -1721,8 +1748,10 @@ export async function importStoreInSheet(
       update: data,
     });
   }
-  return bulkWrite(ctx, "storein", rows.length, entries,
+  const result = await bulkWrite(ctx, "storein", parsed.length, entries,
     opsFor(userId, pharmacyImportDb().storeInLot));
+  result.skipped += skipped;
+  return result;
 }
 
 const MONTH_NAMES = [
@@ -1858,7 +1887,17 @@ async function importPharmacyWorkbookContents(
     const latest = versions[0];
     if (versions.some(version => !version.rows.length || version.rows.some(row => !row.companyName || !row.customerName || !row.invoiceDate || !Number.isFinite(row.netAmount ?? row.amount ?? NaN)))) throw new ImportSourceError("AR snapshot has incomplete company, customer, date or balance fields. No records were replaced.");
     const current = await pharmacyImportDb().receivable.findMany({where:{userId,deletedAt:null},select:{sourceSheet:true,sourceFileName:true,invoiceDate:true}});
-    const activePeriods = current.map(row => snapshotPeriod(row.sourceSheet ?? "", row.sourceFileName ?? "", [row.invoiceDate]));
+    // Use the same sheet-wide year inference as preview, including carry-overs.
+    const activeSources = new Map<string, { sheet: string; file: string; dates: (Date | null)[] }>();
+    for (const row of current) {
+      const sheet = row.sourceSheet ?? "";
+      const file = row.sourceFileName ?? "";
+      const key = JSON.stringify([file, sheet]);
+      const source = activeSources.get(key) ?? { sheet, file, dates: [] };
+      source.dates.push(row.invoiceDate);
+      activeSources.set(key, source);
+    }
+    const activePeriods = Array.from(activeSources.values(), source => snapshotPeriod(source.sheet, source.file, source.dates));
     if (opts.backfillReceivables && activePeriods.some(period => period <= latest.period)) {
       throw new ImportSourceError("Historical AR backfill requires every uploaded month to precede the active AR snapshot.");
     }

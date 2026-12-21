@@ -19,6 +19,7 @@ import {
   parseStockSheet,
   parseStoreInSheet,
   readPharmacyWorkbook,
+  reviewStockRows,
 } from "@/lib/pharmacy-import";
 import { pharmacyImportSchema } from "@/lib/validations";
 import { NextRequest, NextResponse } from "next/server";
@@ -85,11 +86,16 @@ export async function POST(req: NextRequest) {
             return { sheetName: sheet.sheetName, kind, rows: parseMovementSheet(sheet, session.user.id, period.year, period.month).length, note: `${period.year}-${String(period.month).padStart(2, "0")}` };
           }
           case "minmax":
-            return { sheetName: sheet.sheetName, kind, rows: parseMinMaxSheet(sheet, session.user.id).length, note: "Product Min/Max levels" };
+          case "storein": {
+            const { rows, conflicts, skipped } = kind === "minmax"
+              ? reviewStockRows(parseMinMaxSheet(sheet, session.user.id))
+              : reviewStockRows(parseStoreInSheet(sheet, session.user.id));
+            const label = kind === "minmax" ? "Product Min/Max levels" : "Store-in lots (name + batch)";
+            return { sheetName: sheet.sheetName, kind, rows: rows.length, conflicts,
+              note: skipped ? `${label}. Skipping ${skipped} rows (duplicates, conflicts or non-product entries).` : label };
+          }
           case "expiry":
             return { sheetName: sheet.sheetName, kind, rows: parseExpirySheet(sheet, session.user.id).length, note: "Expiry lots" };
-          case "storein":
-            return { sheetName: sheet.sheetName, kind, rows: parseStoreInSheet(sheet, session.user.id).length, note: "Store-in lots (name + batch)" };
           case "returns":
             return { sheetName: sheet.sheetName, kind, rows: parseReturnsSheet(sheet, session.user.id).length, note: "Return-in lines" };
           case "receivable": {

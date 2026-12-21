@@ -2,7 +2,7 @@
 import {readFileSync} from "node:fs";
 import {expect,it,vi} from "vitest";
 vi.mock("@/lib/pharmacy-import-audit",()=>({pharmacyImportDb:()=>{throw Error("Parser tests must not write data");}}));
-import {parseReceivableSheet,parseInvoiceSheet,parsePOSheet,readPharmacyWorkbook} from "@/lib/pharmacy-import";
+import {reviewStockRows,parseStoreInSheet,parseMinMaxSheet,parseReceivableSheet,parseInvoiceSheet,parsePOSheet,readPharmacyWorkbook} from "@/lib/pharmacy-import";
 import {conflictingPoMetadata} from "@/lib/pharmacy-po-metadata";
 it("does not choose status/date metadata from conflicting repeated PO identities",()=>{
  const pending={importKey:"P1:A",sourceStatus:"PENDING",deliverDate:null,arrivalDate:null};
@@ -25,8 +25,8 @@ it("retains purchase settlement dates and historical PO status/date evidence",()
  const orders=parsePOSheet(sheets.find(s=>s.sheetName==="Auguest PO")!,"fixture");
  const pending=orders.filter(r=>/pending|not delivered/i.test(r.sourceStatus??""));
  expect(pending).toHaveLength(102);expect(pending.every(r=>r.qtyDelivered==null&&r.arrivalDate==null)).toBe(true);
- // One identical zero-code PO line is repeated in the August workbook.
- expect(orders.filter(r=>r.arrivalDate)).toHaveLength(642);
+ // One zero-code and two coded repeats collapse to their original lines.
+ expect(orders.filter(r=>r.arrivalDate)).toHaveLength(640);
 });
 
 it("uses the normalized name for zero-code PO rows and retains distinct lines", () => {
@@ -46,4 +46,27 @@ it("uses the normalized name for zero-code PO rows and retains distinct lines", 
   expect(rows[1].importKey).toBe(rows[0].importKey + ":line:2");
   expect(rows[2].importKey).not.toBe(rows[0].importKey);
   expect(rows[3].importKey).toBe("ph:po:fixture:PO-1:637");
+});
+
+it("keeps distinct coded PO lines with their own delivery status and collapses exact repeats", () => {
+  const row = { "PO Number": "P1", "Item Code": "A", "Quantity Ordered": 10, Status: "Pending" };
+  const delivered = { ...row, "Quantity Delivered": 6, Status: "Received" };
+  const lines = parsePOSheet({ sheetName: "PO", titleHint: "", rows: [row, row, delivered, delivered] }, "u");
+  expect(lines.map(line => [line.importKey, line.qtyDelivered, line.sourceStatus])).toEqual([
+    ["ph:po:u:P1:A", null, "Pending"], ["ph:po:u:P1:A:line:2", 6, "Received"],
+  ]);
+});
+
+it("excludes every conflicting stock entry while retaining one copy of matching levels", () => {
+  const row = { Code: "A", Description: "Drug A", Min: 1, Max: 10 };
+  const other = { ...row, Code: "B" };
+  const input = parseMinMaxSheet({ sheetName: "Stock", titleHint: "",
+    rows: [row, { ...row, Max: 12 }, row, other, { ...other, Balance: 3 }] }, "u");
+  expect(reviewStockRows(input)).toMatchObject({ conflicts: ["A"], skipped: 4, rows: [{ itemCode: "B", maxQty: 10 }] });
+});
+
+it("excludes lots with conflicting quantities for the same batch and expiry", () => {
+  const row = { "Item Name": "A", "Batch No": "B", "Exp Date": 47000, Qty: 6 };
+  const input = parseStoreInSheet({ sheetName: "Lots", titleHint: "", rows: [row, { ...row, Qty: 3 }] }, "u");
+  expect(reviewStockRows(input)).toMatchObject({ rows: [], skipped: 2, conflicts: [expect.stringContaining("A · B")] });
 });

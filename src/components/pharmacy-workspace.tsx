@@ -1326,6 +1326,7 @@ const PHARMA_KIND_HINTS: Array<{ kind: string; label: string; columns: string }>
 ];
 
 interface PharmaPreviewSheet {
+  conflicts?: string[];
   sheetName: string;
   kind: string;
   rows: number;
@@ -1626,7 +1627,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
                   />
                   Overwrite existing
                 </label>
-                <Button size="sm" onClick={handleConfirm} disabled={mutation.isPending || (["invoice","receivable"].includes(kindOption) && !replaceSnapshot && !backfillAR) || (kindOption === "auto" && Boolean(preview.receivableSnapshot || preview.purchaseSource))}>
+                <Button size="sm" onClick={handleConfirm} disabled={!previewRows || mutation.isPending || (["invoice","receivable"].includes(kindOption) && !replaceSnapshot && !backfillAR) || (kindOption === "auto" && Boolean(preview.receivableSnapshot || preview.purchaseSource))}>
                   {mutation.isPending ? (
                     <>
                       <Spinner data-icon="inline-start" />
@@ -1663,7 +1664,16 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
                       <TableCell className="whitespace-nowrap text-sm">{s.sheetName}</TableCell>
                       <TableCell><Badge variant="outline">{s.kind}</Badge></TableCell>
                       <TableCell className="text-right">{s.rows.toLocaleString()}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{s.note ?? "—"}</TableCell>
+                      <TableCell className="max-w-md whitespace-normal text-xs text-muted-foreground">
+                        {s.note ?? "—"}
+                        {!!s.conflicts?.length && (
+                          <details className="mt-1 text-destructive">
+                            <summary className="cursor-pointer font-medium">{s.conflicts.length} conflicting groups excluded</summary>
+                            <p>Check these entries in Excel. Only unambiguous rows will be imported.</p>
+                            <ul>{s.conflicts.map((label, index) => <li key={index}>{label}</li>)}</ul>
+                          </details>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
