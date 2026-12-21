@@ -57,6 +57,7 @@ model User {
   receivables           Receivable[]
   receivableSnapshots   ReceivableSnapshot[]
   purchasePayableSnapshots PurchasePayableSnapshot[]
+  megaMappings          MegaCustomerMapping[]
   salesLines            SalesLine[]
 
   @@map("user")
@@ -1215,4 +1216,15 @@ model PharmacyImportChange {
   @@unique([batchId, entity, recordId])
   @@index([batchId, kind, entity])
   @@map("pharmacy_import_change")
+}
+
+model MegaCustomerMapping {
+  userId       String @map("user_id")
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoiceKey   String @map("invoice_key")
+  voucherName  String @map("voucher_name")
+  originalName String @map("original_name")
+
+  @@id([userId, invoiceKey])
+  @@map("mega_customer_mapping")
 }

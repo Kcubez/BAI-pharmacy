@@ -522,3 +522,32 @@ export function usePharmacyKpiSources(metric:import("@/lib/pharmacy-kpi-source-t
     staleTime:0,
   });
 }
+
+const megaKey = [...pharmacyKeys.all, "mega-mapping"] as const;
+const megaUrl = "/api/pharmacy/mega-mapping";
+type MegaPreview = { count: number; matched: number; saved: boolean; blank: number; invalid: string[]; conflicts: string[] };
+
+export function useMegaMapping() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, mode }: { file: File; mode: "preview" | "confirm" }) => {
+      const body = new FormData();
+      body.set("file", file);
+      body.set("mode", mode);
+      const response = await fetch(megaUrl, { method: "POST", body });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message ?? "Mapping import failed.");
+      return response.json() as Promise<MegaPreview>;
+    },
+    onSuccess: result => {
+      if (result.saved) void client.invalidateQueries({ queryKey: megaKey });
+    },
+  });
+}
+
+export function useMegaCustomers(period: string, search: string, page: number) {
+  return useQuery({
+    queryKey: [...megaKey, period, search, page],
+    queryFn: ({ signal }) => getJson<{ total: number; rows: ReturnType<typeof import("@/lib/mega-mapping").megaCustomers> }>(
+      `${megaUrl}?${periodQuery(period)}&q=${encodeURIComponent(search)}&page=${page}`, signal),
+  });
+}

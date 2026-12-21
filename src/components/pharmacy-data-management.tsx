@@ -61,7 +61,7 @@ function PharmacyDataManagementPanel({ importPending }: { importPending: boolean
       <CardHeader>
         <CardTitle>Data Management</CardTitle>
         <CardDescription>
-          Move all pharmacy records for your account to Trash, including Products and Suppliers.
+          Move pharmacy records, including Products and Suppliers, to Trash. Mega customer mappings are kept.
           Other accounts are unaffected. All dates are included, regardless of dashboard filters.
         </CardDescription>
       </CardHeader>
@@ -108,6 +108,7 @@ function PharmacyDataManagementPanel({ importPending }: { importPending: boolean
           description={<div className="flex flex-col gap-2">
             <p>This moves {preview.data?.total.toLocaleString()} active records from your account to Trash.</p>
             <p>Includes {(counts.products ?? 0).toLocaleString()} Products and {(counts.suppliers ?? 0).toLocaleString()} Suppliers, plus all purchases, sales, receivables, stock, expiry and returns records.</p>
+            <p>Mega customer mappings stay in your account and apply when you import matching sales again.</p>
             <p>သင့် account ရဲ့ ကာလအားလုံးအတွက် သက်ရောက်ပါမယ်။ အပြီးဖျက်ခြင်းကို Trash မှာ သီးခြားလုပ်ရပါမယ်။</p>
           </div>}
           notice="Records move to Trash. Restore requires admin approval."

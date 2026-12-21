@@ -1,5 +1,6 @@
 "use client";
 
+import { MegaMappingUpload, MegaCustomers } from "@/components/mega-mapping";
 import { PharmacyArReview } from "@/components/pharmacy-ar-review";
 
 import { inventoryAdvice, expiryAdvice } from "@/lib/pharmacy-inventory-advice";
@@ -729,6 +730,9 @@ function SalesView() {
               </Table>
             </div>
           </section>
+          {(!companyFilter.company || companyFilter.company.toLowerCase() === "mega") && (
+            <MegaCustomers key={periodKey} period={periodKey} />
+          )}
         </>
       )}
     </div>
@@ -1340,14 +1344,15 @@ interface PharmaPreview {
 }
 
 function ImportView() {
-  const [tab,setTab]=useQueryState("import-tab",parseAsStringEnum(["upload","history"]).withDefault("upload"));
+  const [tab,setTab]=useQueryState("import-tab",parseAsStringEnum(["upload","history","mega"]).withDefault("upload"));
   return <div className="space-y-6">
     <h1 className="text-3xl font-bold text-foreground">Pharmacy Import</h1>
     <div aria-label="Import sections" className="flex flex-wrap gap-2 border-b border-border pb-4">
       <Button variant={tab==="upload"?"default":"outline"} aria-pressed={tab==="upload"} onClick={()=>setTab("upload")}>Upload workbook</Button>
+      <Button variant={tab==="mega"?"default":"outline"} aria-pressed={tab==="mega"} onClick={()=>setTab("mega")}>Mega Customer Mapping</Button>
       <Button variant={tab==="history"?"default":"outline"} aria-pressed={tab==="history"} onClick={()=>setTab("history")}>Import history</Button>
     </div>
-    {tab==="history" ? <PharmacyImportHistory/> : <PharmacyUploadView onHistory={()=>setTab("history")}/>}
+    {tab==="mega" ? <MegaMappingUpload/> : tab==="history" ? <PharmacyImportHistory/> : <PharmacyUploadView onHistory={()=>setTab("history")}/>}
   </div>;
 }
 
