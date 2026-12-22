@@ -5,13 +5,14 @@ import * as XLSX from "xlsx";
 import { GET, POST } from "@/app/api/pharmacy/mega-mapping/route";
 
 const mocks = vi.hoisted(() => ({
-  limit: vi.fn(), publish: vi.fn(), session: vi.fn(), sales: vi.fn(), names: vi.fn(), transaction: vi.fn(),
+  limit: vi.fn(), bump: vi.fn(), publish: vi.fn(), session: vi.fn(), sales: vi.fn(), names: vi.fn(), transaction: vi.fn(),
   remove: vi.fn(), insert: vi.fn(),
 }));
-vi.mock("@/lib/upstash", () => ({ checkRateLimit: mocks.limit, publishEvent: mocks.publish }));
+vi.mock("@/lib/upstash", () => ({ checkRateLimit: mocks.limit, bumpCacheVersion: mocks.bump, publishEvent: mocks.publish }));
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.limit.mockResolvedValue({ ok: true });
+  mocks.bump.mockResolvedValue(undefined);
   mocks.publish.mockResolvedValue(undefined);
   mocks.session.mockResolvedValue({ user: { id: "owner" } });
   mocks.sales.mockResolvedValue([]);
@@ -43,11 +44,13 @@ it("requires a session, previews without writes, then replaces only the owner's 
   mocks.session.mockResolvedValue({ user: { id: "owner" } });
   mocks.sales.mockResolvedValue([{ saleDate: new Date("2026-05-05"), refNo: "123", customerName: "Voucher" }]);
   expect(await (await POST(upload("preview"))).json()).toMatchObject({ matched: 1, saved: false });
+  expect(mocks.bump).not.toHaveBeenCalled();
   expect(mocks.publish).not.toHaveBeenCalled();
   expect(mocks.remove).not.toHaveBeenCalled();
   expect(mocks.insert).not.toHaveBeenCalled();
   expect(await (await POST(upload("confirm"))).json()).toMatchObject({ saved: true });
   expect(mocks.transaction).toHaveBeenCalledTimes(1);
+  expect(mocks.bump).toHaveBeenCalledWith("pharmacy", "owner");
   expect(mocks.publish).toHaveBeenCalledWith("owner", "pharmacy");
   expect(mocks.remove).toHaveBeenCalledWith({ where: { userId: "owner", invoiceKey: { in: ["2026-05-05|123"] } } });
   const data = [{ userId: "owner", invoiceKey: "2026-05-05|123", voucherName: "Voucher", originalName: "Clinic" }];
@@ -75,6 +78,7 @@ it("keeps database errors private and skips failed import notifications", async 
   const response = await POST(upload("confirm"));
   expect(response.status).toBe(500);
   expect(await response.json()).toEqual({ message: "Unable to process Mega mappings." });
+  expect(mocks.bump).not.toHaveBeenCalled();
   expect(mocks.publish).not.toHaveBeenCalled();
   mocks.names.mockRejectedValue(new Error("private database details"));
   const read = await GET(new NextRequest(url));

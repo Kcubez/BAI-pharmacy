@@ -1,4 +1,4 @@
-import { checkRateLimit, publishEvent } from "@/lib/upstash";
+import { bumpCacheVersion, checkRateLimit, publishEvent } from "@/lib/upstash";
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { auth } from "@/lib/auth";
@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
         prisma.megaCustomerMapping.deleteMany({ where: { userId, invoiceKey: { in: mappings.map(m => m.invoiceKey) } } }),
         prisma.megaCustomerMapping.createMany({ data: mappings.map(m => ({ ...m, userId })) }),
       ]);
+      await bumpCacheVersion("pharmacy", userId).catch(() => {});
       // A notification failure must not report a committed import as failed.
       await publishEvent(userId, "pharmacy").catch(() => {
         console.warn("Mega mapping saved but live notification failed");

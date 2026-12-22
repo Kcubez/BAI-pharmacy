@@ -28,13 +28,34 @@ WITH base AS MATERIALIZED (
       ),
       customer AS (
         SELECT COALESCE(
-          $6::jsonb ->> concat_ws('|', channel, sale_date::date::text, trim(ref_no), trim(customer_name)),
-          $6::jsonb ->> trim(customer_name),
-          NULLIF(trim(customer_name), ''), 'Unknown'
+          $6::jsonb ->> concat_ws('|', b.channel, b.sale_date::date::text, trim(b.ref_no), b.resolved_name),
+          $6::jsonb ->> concat_ws('|', b.channel, b.sale_date::date::text, trim(b.ref_no), trim(COALESCE(b.customer_name, ''))),
+          $6::jsonb ->> b.resolved_name,
+          NULLIF(b.resolved_name, ''), 'Unknown'
         ) AS key,
-          SUM(amount)::double precision AS amount, COUNT(*)::bigint AS lines,
-          jsonb_agg(DISTINCT trim(customer_name)) FILTER (WHERE NULLIF(trim(customer_name), '') IS NOT NULL)::text AS source_names
-        FROM base GROUP BY 1 ORDER BY amount DESC, key LIMIT $4
+          SUM(b.amount)::double precision AS amount, COUNT(*)::bigint AS lines,
+          jsonb_agg(DISTINCT b.source_name) FILTER (WHERE b.source_name IS NOT NULL)::text AS source_names
+        FROM (
+          SELECT b.channel, b.sale_date, b.ref_no, b.customer_name, b.amount,
+            CASE
+              WHEN m.original_name IS NOT NULL AND (
+                lower(regexp_replace(translate(trim(m.voucher_name), '၀၁၂၃၄၅၆၇၈၉', '0123456789'), '[[:space:]]+', ' ', 'g'))
+                  = lower(regexp_replace(translate(trim(COALESCE(b.customer_name, '')), '၀၁၂၃၄၅၆၇၈၉', '0123456789'), '[[:space:]]+', ' ', 'g'))
+                OR lower(regexp_replace(translate(trim(m.original_name), '၀၁၂၃၄၅၆၇၈၉', '0123456789'), '[[:space:]]+', ' ', 'g'))
+                  = lower(regexp_replace(translate(trim(COALESCE(b.customer_name, '')), '၀၁၂၃၄၅၆၇၈၉', '0123456789'), '[[:space:]]+', ' ', 'g'))
+              ) THEN trim(m.original_name)
+              ELSE trim(COALESCE(b.customer_name, ''))
+            END AS resolved_name,
+            NULLIF(trim(b.customer_name), '') AS source_name
+          FROM base b
+          LEFT JOIN mega_customer_mapping m
+            ON m.user_id = $1
+            AND upper(trim(b.channel)) = 'MEGA'
+            AND b.sale_date IS NOT NULL
+            AND NULLIF(trim(b.ref_no), '') IS NOT NULL
+            AND m.invoice_key = concat_ws('|', b.sale_date::date::text, trim(b.ref_no))
+        ) b
+        GROUP BY 1 ORDER BY amount DESC, key LIMIT $4
       ),
       channel AS (
         SELECT channel AS key, SUM(amount)::double precision AS amount, COUNT(*)::bigint AS lines

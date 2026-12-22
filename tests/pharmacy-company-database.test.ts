@@ -49,6 +49,7 @@ it.skipIf(process.env.CHECK_COMPANY_SQL !== "1")("scopes actual PostgreSQL aggre
       { ...owner, product_id: "pz", item_code: "Z", amount: 999, qty: 99, year: 2026, month: 7 },
     ],
     expiry_lot: [{ ...owner, product_id: "pz", item_code: "Z", exp_date: "2026-09-15" }, { ...owner, product_id: "po", item_code: "O", exp_date: "2026-09-15" }],
+    mega_customer_mapping: [],
   };
   const run = async (query: { sql: string; values: readonly unknown[] }) => {
     const values = [...query.values];

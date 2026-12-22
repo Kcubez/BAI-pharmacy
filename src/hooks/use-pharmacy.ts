@@ -539,7 +539,7 @@ export function useMegaMapping() {
       return response.json() as Promise<MegaPreview>;
     },
     onSuccess: result => {
-      if (result.saved) void client.invalidateQueries({ queryKey: megaKey });
+      if (result.saved) void client.invalidateQueries({ queryKey: pharmacyKeys.all });
     },
   });
 }
