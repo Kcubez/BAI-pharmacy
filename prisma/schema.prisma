@@ -58,6 +58,9 @@ model User {
   receivableSnapshots   ReceivableSnapshot[]
   purchasePayableSnapshots PurchasePayableSnapshot[]
   megaMappings          MegaCustomerMapping[]
+  cashBankEntries       CashBankEntry[]
+  cashBankReconciliations CashBankReconciliation[]
+  cashBankImportIssues  CashBankImportIssue[]
   salesLines            SalesLine[]
 
   @@map("user")
@@ -1227,4 +1230,108 @@ model MegaCustomerMapping {
 
   @@id([userId, invoiceKey])
   @@map("mega_customer_mapping")
+}
+
+// ─── Cash & Bank (Phase 1 raw storage + COA reconciliation + issues) ────────
+
+model CashBankEntry {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period           String
+  entryDate        DateTime? @map("entry_date")
+  companyRaw       String?   @map("company_raw")
+  voucherNo        String?   @map("voucher_no")
+  pharmacyName     String?   @map("pharmacy_name")
+  customerName     String?   @map("customer_name")
+  accountRaw       String?   @map("account_raw")
+  remark           String?
+  opening          Float?
+  credit           Float?
+  debit            Float?
+  bankCharge       Float?    @map("bank_charge")
+  debitTotal       Float?    @map("debit_total")
+  runningBalance   Float?    @map("running_balance")
+  sourceFileName   String?   @map("source_file_name")
+  sourceSheet      String?   @map("source_sheet")
+  sourceRowNumber  Int?      @map("source_row_number")
+  rawData          Json?     @map("raw_data")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+  deletedByUserId  String?   @map("deleted_by_user_id")
+  deletedReason    String?   @map("deleted_reason")
+  restoredAt       DateTime? @map("restored_at")
+  restoredByUserId String?   @map("restored_by_user_id")
+  importKey        String?   @map("import_key")
+
+  @@unique([userId, importKey])
+  @@index([userId, period])
+  @@index([userId, entryDate])
+  @@index([userId, accountRaw])
+  @@index([userId, companyRaw])
+  @@index([deletedAt])
+  @@map("cash_bank_entry")
+}
+
+model CashBankReconciliation {
+  id                String    @id @default(cuid())
+  userId            String    @map("user_id")
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period            String
+  section           String
+  accountRaw        String    @map("account_raw")
+  openingBalance    Float?    @map("opening_balance")
+  debitTotal        Float?    @map("debit_total")
+  creditTotal       Float?    @map("credit_total")
+  recordedBalance   Float?    @map("recorded_balance")
+  actualBankBalance Float?    @map("actual_bank_balance")
+  diff              Float?
+  reconcileDate     DateTime? @map("reconcile_date")
+  remark            String?
+  sourceFileName    String?   @map("source_file_name")
+  sourceSheet       String?   @map("source_sheet")
+  sourceRowNumber   Int?      @map("source_row_number")
+  rawData           Json?     @map("raw_data")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+  deletedByUserId   String?   @map("deleted_by_user_id")
+  deletedReason     String?   @map("deleted_reason")
+  restoredAt        DateTime? @map("restored_at")
+  restoredByUserId  String?   @map("restored_by_user_id")
+  importKey         String?   @map("import_key")
+
+  @@unique([userId, importKey])
+  @@index([userId, period])
+  @@index([userId, section])
+  @@index([deletedAt])
+  @@map("cash_bank_reconciliation")
+}
+
+model CashBankImportIssue {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period           String
+  issueKind        String    @map("issue_kind")
+  severity         String
+  message          String
+  sourceFileName   String?   @map("source_file_name")
+  sourceSheet      String?   @map("source_sheet")
+  sourceRowNumber  Int?      @map("source_row_number")
+  rawData          Json?     @map("raw_data")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+  deletedByUserId  String?   @map("deleted_by_user_id")
+  deletedReason    String?   @map("deleted_reason")
+  restoredAt       DateTime? @map("restored_at")
+  restoredByUserId String?   @map("restored_by_user_id")
+  importKey        String?   @map("import_key")
+
+  @@unique([userId, importKey])
+  @@index([userId, period])
+  @@index([deletedAt])
+  @@map("cash_bank_import_issue")
 }

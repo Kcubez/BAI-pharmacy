@@ -55,6 +55,8 @@ const typeLabels: Record<TrashRecordType | "all", string> = {
   pharma_expiry: "Pharma Expiry Lots",
   pharma_return: "Pharma Returns",
   pharma_storein: "Pharma Store-in Lots",
+  pharma_cash_bank: "Cash & Bank Entries",
+  pharma_cash_bank_reconciliation: "Cash & Bank Reconciliations",
 };
 
 const typeBadgeVariant: Record<TrashRecordType, "default" | "secondary" | "outline" | "destructive"> = {
@@ -79,6 +81,8 @@ const typeBadgeVariant: Record<TrashRecordType, "default" | "secondary" | "outli
   pharma_expiry: "destructive",
   pharma_return: "destructive",
   pharma_storein: "destructive",
+  pharma_cash_bank: "outline",
+  pharma_cash_bank_reconciliation: "outline",
 };
 
 export default function TrashPage() {
@@ -199,6 +203,8 @@ export default function TrashPage() {
                   <SelectItem value="pharma_expiry">{typeLabels.pharma_expiry}</SelectItem>
                   <SelectItem value="pharma_return">{typeLabels.pharma_return}</SelectItem>
                   <SelectItem value="pharma_storein">{typeLabels.pharma_storein}</SelectItem>
+                  <SelectItem value="pharma_cash_bank">{typeLabels.pharma_cash_bank}</SelectItem>
+                  <SelectItem value="pharma_cash_bank_reconciliation">{typeLabels.pharma_cash_bank_reconciliation}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

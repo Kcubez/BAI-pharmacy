@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import {
   ArrowDownUp,
+  Landmark,
   LayoutDashboard,
   Moon,
   Package,
@@ -56,6 +57,7 @@ export function PharmacyCommandPalette() {
     { title: "AR & Collection", href: "/pharmacy/ar", Icon: Wallet },
     { title: "Inventory & Reorder", href: "/pharmacy/inventory", Icon: Package },
     { title: "Supplier Payables", href: "/pharmacy/payables", Icon: Truck },
+    { title: "Cash & Bank Flow", href: "/pharmacy/cash-bank", Icon: Landmark },
     { title: "Team KPI", href: "/pharmacy/team", Icon: Users },
     { title: "Pharmacy Import", href: "/pharmacy/import", Icon: Upload },
   ];

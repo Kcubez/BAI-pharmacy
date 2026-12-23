@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
 
   const body = (await req.json().catch(() => ({}))) as { scope?: unknown };
   if (!isScope(body.scope)) {
-    return NextResponse.json({ message: "Valid scope required: purchase|sales|receivable|stock|levels|all" }, { status: 400 });
+    return NextResponse.json({ message: "Valid scope required: purchase|sales|receivable|stock|levels|cash_bank|all" }, { status: 400 });
   }
   const scope = body.scope;
 
@@ -55,6 +55,11 @@ export async function POST(req: NextRequest) {
       await back("expiryLots", () => tx.expiryLot.updateMany({ where: { userId, ...onlyDeleted }, data }));
       await back("stockReturns", () => tx.stockReturn.updateMany({ where: { userId, ...onlyDeleted }, data }));
       await back("storeInLots", () => tx.storeInLot.updateMany({ where: { userId, ...onlyDeleted }, data }));
+    }
+    if (scope === "cash_bank" || scope === "all") {
+      await back("cashBankEntries", () => tx.cashBankEntry.updateMany({ where: { userId, ...onlyDeleted }, data }));
+      await back("cashBankReconciliations", () => tx.cashBankReconciliation.updateMany({ where: { userId, ...onlyDeleted }, data }));
+      await back("cashBankImportIssues", () => tx.cashBankImportIssue.updateMany({ where: { userId, ...onlyDeleted }, data }));
     }
     if (scope === "all") {
       await back("suppliers", () => tx.supplier.updateMany({ where: { userId, ...onlyDeleted }, data }));

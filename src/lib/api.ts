@@ -696,7 +696,9 @@ export type TrashRecordType =
   | "pharma_movement"
   | "pharma_expiry"
   | "pharma_return"
-  | "pharma_storein";
+  | "pharma_storein"
+  | "pharma_cash_bank"
+  | "pharma_cash_bank_reconciliation";
 
 export type TrashRecord = {
   type: TrashRecordType;

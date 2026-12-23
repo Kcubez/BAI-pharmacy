@@ -26,7 +26,7 @@ export async function importWrite<T>(work: () => Promise<T>): Promise<T> {
 
 // Trusted identifiers only. Read and compare inside Postgres to avoid loading
 // the user's complete inventory/sales history into the application process.
-const tables = ["supplier", "pharma_product", "purchase_order", "purchase_invoice", "stock_snapshot", "receivable", "sales_line", "stock_movement", "expiry_lot", "stock_return", "store_in_lot"] as const;
+const tables = ["supplier", "pharma_product", "purchase_order", "purchase_invoice", "stock_snapshot", "receivable", "sales_line", "stock_movement", "expiry_lot", "stock_return", "store_in_lot", "cash_bank_entry", "cash_bank_reconciliation", "cash_bank_import_issue"] as const;
 export function importSnapshotSql(userId: string) {
   return Prisma.join(tables.map(table => Prisma.sql`
     SELECT ${table}::text AS entity, t.id AS record_id,
@@ -69,7 +69,7 @@ export async function auditPharmacyImport(
         )
         INSERT INTO pharmacy_import_change(id,batch_id,entity,record_id,record_label,kind,source_sheet,before_data,after_data,changed_fields)
         SELECT ${batch.id}||':'||entity||':'||record_id, ${batch.id}, entity,record_id,
-          COALESCE(after_data->>'invoice_no',after_data->>'invoice_number',after_data->>'item_code',after_data->>'po_number',after_data->>'name',after_data->>'item_name',before_data->>'invoice_no',before_data->>'item_code',record_id),
+          COALESCE(after_data->>'invoice_no',after_data->>'invoice_number',after_data->>'item_code',after_data->>'po_number',after_data->>'account_raw',after_data->>'company_raw',after_data->>'name',after_data->>'item_name',before_data->>'invoice_no',before_data->>'item_code',before_data->>'account_raw',record_id),
           kind,COALESCE(after_data->>'source_sheet',before_data->>'source_sheet'),before_data,after_data,
           ARRAY(SELECT key FROM (SELECT jsonb_object_keys(COALESCE(before_data,'{}'::jsonb)) AS key UNION SELECT jsonb_object_keys(COALESCE(after_data,'{}'::jsonb)) AS key) keys
             WHERE key NOT IN ('source_file_name','source_sheet') AND COALESCE(before_data->key,'null'::jsonb) IS DISTINCT FROM COALESCE(after_data->key,'null'::jsonb) ORDER BY key)

@@ -14,6 +14,7 @@ export const PHARMA_DELETE_SCOPES = [
   "receivable",
   "stock",
   "levels",
+  "cash_bank",
   "all",
 ] as const;
 
@@ -35,9 +36,13 @@ export async function GET(req: NextRequest) {
     prisma.expiryLot.count({ where }), prisma.stockReturn.count({ where }),
     prisma.storeInLot.count({ where }), prisma.supplier.count({ where }),
     prisma.pharmaProduct.count({ where }),
+    prisma.cashBankEntry.count({ where }),
+    prisma.cashBankReconciliation.count({ where }),
+    prisma.cashBankImportIssue.count({ where }),
   ]);
   const keys = ["purchaseOrders", "purchaseInvoices", "salesLines", "receivables", "stockSnapshots",
-    "stockMovements", "expiryLots", "stockReturns", "storeInLots", "suppliers", "products"];
+    "stockMovements", "expiryLots", "stockReturns", "storeInLots", "suppliers", "products",
+    "cashBankEntries", "cashBankReconciliations", "cashBankImportIssues"];
   return NextResponse.json({ counts: Object.fromEntries(keys.map((key, i) => [key, values[i]])),
     total: values.reduce((sum, count) => sum + count, 0) }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -49,7 +54,7 @@ export async function DELETE(req: NextRequest) {
 
   const scope = req.nextUrl.searchParams.get("scope");
   if (!isScope(scope)) {
-    return NextResponse.json({ message: "Valid scope required: purchase|sales|receivable|stock|levels|all" }, { status: 400 });
+    return NextResponse.json({ message: "Valid scope required: purchase|sales|receivable|stock|levels|cash_bank|all" }, { status: 400 });
   }
   if (scope === "all" && req.headers.get("x-pharmacy-confirmation") !== "RESET") {
     return NextResponse.json({ message: "Type RESET to confirm moving all pharmacy data to Trash" }, { status: 400 });
@@ -92,6 +97,11 @@ export async function DELETE(req: NextRequest) {
         where: { userId, ...notDeleted, OR: [{ minQty: { not: null } }, { maxQty: { not: null } }] },
         data: { minQty: null, maxQty: null },
       })).count;
+    }
+    if (scope === "cash_bank" || scope === "all") {
+      await wipe("cashBankEntries", () => tx.cashBankEntry.updateMany({ where: { userId, ...notDeleted }, data }));
+      await wipe("cashBankReconciliations", () => tx.cashBankReconciliation.updateMany({ where: { userId, ...notDeleted }, data }));
+      await wipe("cashBankImportIssues", () => tx.cashBankImportIssue.updateMany({ where: { userId, ...notDeleted }, data }));
     }
     if (scope === "all") {
       // Masters last (transaction rows already trashed; FKs are SetNull).

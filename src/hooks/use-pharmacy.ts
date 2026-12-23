@@ -578,3 +578,152 @@ export function useConsolidatedSales() {
     },
   });
 }
+
+export type CashBankImportResponse =
+  | ({ saved: false } & import("@/lib/pharmacy-cash-bank").CashBankPreview)
+  | {
+      saved: true;
+      batchId: string;
+      created: number;
+      updated: number;
+      skipped: number;
+      summaries: Array<{ sheetName: string; created: number; updated: number; skipped: number }>;
+    };
+
+export type CashBankDataParams = {
+  tab: "transactions" | "reconciliation" | "issues";
+  range: "all" | "month" | "day" | "week" | "custom";
+  period?: string;
+  from?: string;
+  to?: string;
+  account?: string;
+  company?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+};
+
+export type CashBankEntryRow = {
+  id: string;
+  period: string;
+  entryDate: string | null;
+  companyRaw: string | null;
+  voucherNo: string | null;
+  pharmacyName: string | null;
+  customerName: string | null;
+  accountRaw: string | null;
+  remark: string | null;
+  opening: number | null;
+  credit: number | null;
+  debit: number | null;
+  bankCharge: number | null;
+  debitTotal: number | null;
+  runningBalance: number | null;
+  sourceFileName: string | null;
+  sourceSheet: string | null;
+  sourceRowNumber: number | null;
+};
+
+export type CashBankReconciliationRow = {
+  id: string;
+  period: string;
+  section: string;
+  accountRaw: string;
+  openingBalance: number | null;
+  debitTotal: number | null;
+  creditTotal: number | null;
+  recordedBalance: number | null;
+  actualBankBalance: number | null;
+  diff: number | null;
+  reconcileDate: string | null;
+  remark: string | null;
+  sourceFileName: string | null;
+  sourceSheet: string | null;
+  sourceRowNumber: number | null;
+};
+
+export type CashBankIssueRow = {
+  id: string;
+  period: string;
+  issueKind: string;
+  severity: "warning" | "error";
+  message: string;
+  sourceFileName: string | null;
+  sourceSheet: string | null;
+  sourceRowNumber: number | null;
+  rawData: Record<string, unknown> | null;
+};
+
+export type CashBankApiResponse = {
+  tab: "transactions" | "reconciliation" | "issues";
+  page: number;
+  limit: number;
+  total: number;
+  periods: string[];
+  filters: { accounts: string[]; companies: string[] };
+  counts: { entries: number; reconciliations: number; issues: number };
+  rows: Array<CashBankEntryRow | CashBankReconciliationRow | CashBankIssueRow>;
+};
+
+export function useCashBankImport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      file,
+      mode,
+      token,
+      replaceMonth = false,
+    }: {
+      file: File;
+      mode: "preview" | "confirm";
+      token?: string;
+      replaceMonth?: boolean;
+    }) => {
+      const body = new FormData();
+      body.set("file", file);
+      body.set("mode", mode);
+      if (token) body.set("token", token);
+      if (replaceMonth) body.set("replaceMonth", "true");
+      const response = await fetch("/api/pharmacy/cash-bank/import", { method: "POST", body });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        throw Object.assign(new Error(problem?.message ?? "Cash & Bank import failed."), {
+          status: response.status,
+        });
+      }
+      return response.json() as Promise<CashBankImportResponse>;
+    },
+    onSuccess: (result) => {
+      if (result.saved) {
+        void client.invalidateQueries({ queryKey: pharmacyKeys.all });
+        toast.success(`Cash & Bank import saved (${result.created.toLocaleString()} new rows)`);
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
+export function buildCashBankSearchQuery(params: CashBankDataParams): string {
+  const qs = new URLSearchParams();
+  qs.set("tab", params.tab);
+  qs.set("range", params.range);
+  if (params.period) qs.set("period", params.period);
+  if (params.from) qs.set("from", params.from);
+  if (params.to) qs.set("to", params.to);
+  if (params.account) qs.set("account", params.account);
+  if (params.company) qs.set("company", params.company);
+  if (params.q) qs.set("q", params.q);
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  return qs.toString();
+}
+
+export function useCashBankData(params: CashBankDataParams) {
+  const query = buildCashBankSearchQuery(params);
+  return useQuery({
+    queryKey: [...pharmacyKeys.all, "cash-bank", query],
+    queryFn: ({ signal }) => getJson<CashBankApiResponse>(`/api/pharmacy/cash-bank?${query}`, signal),
+  });
+}

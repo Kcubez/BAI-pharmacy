@@ -13,6 +13,9 @@ export const IMPORT_ENTITIES: Record<string, string> = {
   purchase_invoice: "Purchase invoice", stock_snapshot: "Stock snapshot", receivable: "Receivable",
   sales_line: "Sales line", stock_movement: "Stock movement", expiry_lot: "Expiry lot",
   stock_return: "Stock return", store_in_lot: "Store-in batch",
+  cash_bank_entry: "Cash & Bank entry",
+  cash_bank_reconciliation: "Cash & Bank reconciliation",
+  cash_bank_import_issue: "Cash & Bank import issue",
 };
 
 export function importFieldLabel(value: string) {

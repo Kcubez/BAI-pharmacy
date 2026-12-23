@@ -67,6 +67,8 @@ const trashTypes = [
   "pharma_expiry",
   "pharma_return",
   "pharma_storein",
+  "pharma_cash_bank",
+  "pharma_cash_bank_reconciliation",
 ] as const;
 
 type TrashType = (typeof trashTypes)[number];
@@ -95,6 +97,15 @@ type TrashRecord = {
   entryDate?: Date | null;
   metricDate?: Date | null;
   // Pharma row fields (mapped into title/subtitle/recordDate by serialize).
+  companyRaw?: string | null;
+  accountRaw?: string | null;
+  voucherNo?: string | null;
+  credit?: number | null;
+  debitTotal?: number | null;
+  recordedBalance?: number | null;
+  actualBankBalance?: number | null;
+  reconcileDate?: Date | null;
+  section?: string | null;
   itemCode?: string | null;
   itemName?: string | null;
   batchNo?: string | null;
@@ -180,6 +191,8 @@ function scopedWhere(
     case "pharma_expiry":
     case "pharma_return":
     case "pharma_storein":
+    case "pharma_cash_bank":
+    case "pharma_cash_bank_reconciliation":
       return { userId: session.user.id };
   }
 }
@@ -462,6 +475,39 @@ function serialize(type: TrashType, record: TrashRecord) {
         deletedByUserId: record.deletedByUserId,
         deletedReason: record.deletedReason,
       };
+    case "pharma_cash_bank":
+      return {
+        ...restoreRequestMeta,
+        type,
+        id: record.id,
+        title: [record.accountRaw, record.companyRaw].filter(Boolean).join(" — ") || "Cash & Bank entry",
+        subtitle: [
+          record.voucherNo ? `#${record.voucherNo}` : null,
+          record.credit != null && record.credit !== 0 ? `In ${record.credit.toLocaleString()}` : null,
+          record.debitTotal != null && record.debitTotal !== 0 ? `Out ${record.debitTotal.toLocaleString()}` : null,
+        ].filter(Boolean).join(" · ") || record.period || "Cash & Bank entry",
+        recordDate: displayDate(record.entryDate),
+        deletedAt: record.deletedAt?.toISOString() ?? null,
+        deletedByUserId: record.deletedByUserId,
+        deletedReason: record.deletedReason,
+      };
+    case "pharma_cash_bank_reconciliation":
+      return {
+        ...restoreRequestMeta,
+        type,
+        id: record.id,
+        title: record.accountRaw || "Bank reconciliation",
+        subtitle: [
+          record.period,
+          record.section,
+          record.recordedBalance != null ? `Recorded ${record.recordedBalance.toLocaleString()}` : null,
+          record.actualBankBalance != null ? `Actual ${record.actualBankBalance.toLocaleString()}` : null,
+        ].filter(Boolean).join(" · ") || "COA reconciliation",
+        recordDate: displayDate(record.reconcileDate),
+        deletedAt: record.deletedAt?.toISOString() ?? null,
+        deletedByUserId: record.deletedByUserId,
+        deletedReason: record.deletedReason,
+      };
   }
 }
 
@@ -695,6 +741,20 @@ async function listByType(
       ]);
       return { records: records.map((record) => serialize(type, { ...record, qty: record.qtyOnHand })), total };
     }
+    case "pharma_cash_bank": {
+      const [records, total] = await Promise.all([
+        prisma.cashBankEntry.findMany({ where, orderBy: { deletedAt: "desc" }, skip, take }),
+        prisma.cashBankEntry.count({ where }),
+      ]);
+      return { records: records.map((record) => serialize(type, record)), total };
+    }
+    case "pharma_cash_bank_reconciliation": {
+      const [records, total] = await Promise.all([
+        prisma.cashBankReconciliation.findMany({ where, orderBy: { deletedAt: "desc" }, skip, take }),
+        prisma.cashBankReconciliation.count({ where }),
+      ]);
+      return { records: records.map((record) => serialize(type, record)), total };
+    }
   }
 }
 
@@ -759,6 +819,10 @@ async function isOwnedTrashedRecord(
       return Boolean(await prisma.stockReturn.findFirst({ where, select: { id: true } }));
     case "pharma_storein":
       return Boolean(await prisma.storeInLot.findFirst({ where, select: { id: true } }));
+    case "pharma_cash_bank":
+      return Boolean(await prisma.cashBankEntry.findFirst({ where, select: { id: true } }));
+    case "pharma_cash_bank_reconciliation":
+      return Boolean(await prisma.cashBankReconciliation.findFirst({ where, select: { id: true } }));
   }
 }
 
@@ -863,6 +927,12 @@ async function restoreRecord(
       case "pharma_storein":
         totalCount += (await prisma.storeInLot.updateMany({ where, data })).count;
         break;
+      case "pharma_cash_bank":
+        totalCount += (await prisma.cashBankEntry.updateMany({ where, data })).count;
+        break;
+      case "pharma_cash_bank_reconciliation":
+        totalCount += (await prisma.cashBankReconciliation.updateMany({ where, data })).count;
+        break;
     }
   }
   return { count: totalCount };
@@ -948,6 +1018,12 @@ async function permanentlyDeleteRecord(type: TrashType, ids: string[]) {
         break;
       case "pharma_storein":
         totalCount += (await prisma.storeInLot.deleteMany({ where })).count;
+        break;
+      case "pharma_cash_bank":
+        totalCount += (await prisma.cashBankEntry.deleteMany({ where })).count;
+        break;
+      case "pharma_cash_bank_reconciliation":
+        totalCount += (await prisma.cashBankReconciliation.deleteMany({ where })).count;
         break;
     }
   }
@@ -1045,6 +1121,10 @@ async function listTrashedIdsWhere(type: TrashType, where: Record<string, unknow
       return (await prisma.stockReturn.findMany({ where, select: { id: true } })).map((r) => r.id);
     case "pharma_storein":
       return (await prisma.storeInLot.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_cash_bank":
+      return (await prisma.cashBankEntry.findMany({ where, select: { id: true } })).map((r) => r.id);
+    case "pharma_cash_bank_reconciliation":
+      return (await prisma.cashBankReconciliation.findMany({ where, select: { id: true } })).map((r) => r.id);
   }
 }
 

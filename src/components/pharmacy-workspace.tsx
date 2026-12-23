@@ -1,6 +1,7 @@
 "use client";
 
 import { ConsolidatedSales } from "@/components/consolidated-sales";
+import { CashBankImport } from "@/components/cash-bank-import";
 import { MegaMappingUpload, MegaCustomers } from "@/components/mega-mapping";
 import { PharmacyArReview } from "@/components/pharmacy-ar-review";
 
@@ -1346,16 +1347,17 @@ interface PharmaPreview {
 }
 
 function ImportView() {
-  const [tab,setTab]=useQueryState("import-tab",parseAsStringEnum(["upload","history","mega","sales"]).withDefault("upload"));
+  const [tab,setTab]=useQueryState("import-tab",parseAsStringEnum(["upload","history","mega","sales","cash-bank"]).withDefault("upload"));
   return <div className="space-y-6">
     <h1 className="text-3xl font-bold text-foreground">Pharmacy Import</h1>
     <div aria-label="Import sections" className="flex flex-wrap gap-2 border-b border-border pb-4">
       <Button variant={tab==="upload"?"default":"outline"} aria-pressed={tab==="upload"} onClick={()=>setTab("upload")}>Upload workbook</Button>
+      <Button variant={tab==="cash-bank"?"default":"outline"} aria-pressed={tab==="cash-bank"} onClick={()=>setTab("cash-bank")}>Cash &amp; Bank</Button>
       <Button variant={tab==="sales"?"default":"outline"} aria-pressed={tab==="sales"} onClick={()=>setTab("sales")}>Multi-month Sales</Button>
       <Button variant={tab==="mega"?"default":"outline"} aria-pressed={tab==="mega"} onClick={()=>setTab("mega")}>Mega Customer Mapping</Button>
       <Button variant={tab==="history"?"default":"outline"} aria-pressed={tab==="history"} onClick={()=>setTab("history")}>Import history</Button>
     </div>
-    {tab==="sales" ? <ConsolidatedSales onHistory={()=>setTab("history")} /> : tab==="mega" ? <MegaMappingUpload/> : tab==="history" ? <PharmacyImportHistory/> : <PharmacyUploadView onHistory={()=>setTab("history")}/>}
+    {tab==="cash-bank" ? <CashBankImport onHistory={()=>setTab("history")} /> : tab==="sales" ? <ConsolidatedSales onHistory={()=>setTab("history")} /> : tab==="mega" ? <MegaMappingUpload/> : tab==="history" ? <PharmacyImportHistory/> : <PharmacyUploadView onHistory={()=>setTab("history")}/>}
   </div>;
 }
 

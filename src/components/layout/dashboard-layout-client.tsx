@@ -19,6 +19,7 @@ import {
   Trash2,
   Upload,
   Lightbulb,
+  Landmark,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -159,6 +160,7 @@ export function DashboardLayoutClient({ children }: { children: React.ReactNode 
         { title: 'AR & Collection', href: '/pharmacy/ar', icon: Wallet, adminOnly: false },
         { title: 'Inventory & Reorder', href: '/pharmacy/inventory', icon: Package, adminOnly: false },
         { title: 'Supplier Payables', href: '/pharmacy/payables', icon: UserCircle, adminOnly: false },
+        { title: 'Cash & Bank Flow', href: '/pharmacy/cash-bank', icon: Landmark, adminOnly: false },
         { title: 'Team KPI', href: '/pharmacy/team', icon: Users, adminOnly: false },
         { title: 'Pharmacy Import', href: '/pharmacy/import', icon: Upload, adminOnly: false },
       ],

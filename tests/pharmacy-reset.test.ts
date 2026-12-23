@@ -7,6 +7,7 @@ vi.mock("@/lib/prisma", () => {
   const models = Object.fromEntries([
     "purchaseOrder", "purchaseInvoice", "salesLine", "receivable", "stockSnapshot", "stockMovement",
     "expiryLot", "stockReturn", "storeInLot", "supplier", "pharmaProduct",
+    "cashBankEntry", "cashBankReconciliation", "cashBankImportIssue",
   ].map(key => [key, { count: mocks.count, updateMany: mocks.updateMany }]));
   const transaction = {
     ...models,
@@ -29,10 +30,10 @@ it("requires authentication for preview and reset", async () => {
   expect(mocks.count).not.toHaveBeenCalled();
   expect(mocks.updateMany).not.toHaveBeenCalled();
 });
-it("previews all 11 record types, including masters, scoped to the current account", async () => {
+it("previews all 14 record types, including masters and Cash & Bank, scoped to the current account", async () => {
   const result = await (await GET(new NextRequest("http://localhost/api/pharmacy/delete-all"))).json();
-  expect(result).toMatchObject({ total: 22, counts: { products: 2, suppliers: 2 } });
-  expect(mocks.count).toHaveBeenCalledTimes(11);
+  expect(result).toMatchObject({ total: 28, counts: { products: 2, suppliers: 2, cashBankEntries: 2, cashBankReconciliations: 2, cashBankImportIssues: 2 } });
+  expect(mocks.count).toHaveBeenCalledTimes(14);
   for (const [args] of mocks.count.mock.calls) expect(args.where).toEqual({ userId: "owner", deletedAt: null });
   expect(mocks.updateMany).not.toHaveBeenCalled();
 });
@@ -42,8 +43,8 @@ it("rejects an all-data reset without its explicit confirmation", async () => {
 });
 it("moves only the owner's active records to Trash, preserving product levels", async () => {
   const response = await DELETE(new NextRequest("http://localhost/api/pharmacy/delete-all?scope=all", { method: "DELETE", headers: { "x-pharmacy-confirmation": "RESET" } }));
-  expect(await response.json()).toMatchObject({ success: true, total: 22, counts: { products: 2, suppliers: 2 } });
-  expect(mocks.updateMany).toHaveBeenCalledTimes(13);
+  expect(await response.json()).toMatchObject({ success: true, total: 28, counts: { products: 2, suppliers: 2, cashBankEntries: 2 } });
+  expect(mocks.updateMany).toHaveBeenCalledTimes(16);
   expect(mocks.updateMany).toHaveBeenCalledWith({
     where: { userId: "owner", deletedAt: null }, data: { deletedAt: expect.any(Date) },
   });
@@ -63,4 +64,25 @@ it("restricts pharmacy restore to administrators", async () => {
   }));
   expect(response.status).toBe(403);
   expect(mocks.updateMany).not.toHaveBeenCalled();
+});
+
+it("supports scoped cash_bank reset and admin restore", async () => {
+  const del = await DELETE(new NextRequest("http://localhost/api/pharmacy/delete-all?scope=cash_bank", { method: "DELETE" }));
+  expect(await del.json()).toMatchObject({
+    success: true,
+    scope: "cash_bank",
+    total: 6,
+    counts: { cashBankEntries: 2, cashBankReconciliations: 2, cashBankImportIssues: 2 },
+  });
+  mocks.session.mockResolvedValue({ user: { id: "admin", role: "admin" } });
+  const res = await restore(new NextRequest("http://localhost/api/pharmacy/restore", {
+    method: "POST",
+    body: JSON.stringify({ scope: "cash_bank" }),
+  }));
+  expect(await res.json()).toMatchObject({
+    success: true,
+    scope: "cash_bank",
+    total: 6,
+    counts: { cashBankEntries: 2, cashBankReconciliations: 2, cashBankImportIssues: 2 },
+  });
 });

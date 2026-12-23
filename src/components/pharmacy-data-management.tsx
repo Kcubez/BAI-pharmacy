@@ -14,6 +14,8 @@ const labels: Record<string, string> = {
   purchaseOrders: "Purchase orders", purchaseInvoices: "Purchase invoices", salesLines: "Sales lines",
   receivables: "Receivables", stockSnapshots: "Stock snapshots", stockMovements: "Stock movements",
   expiryLots: "Expiry lots", stockReturns: "Returns", storeInLots: "Store-in lots",
+  cashBankEntries: "Cash & Bank entries", cashBankReconciliations: "Bank reconciliations (COA)",
+  cashBankImportIssues: "Cash & Bank import issues",
   suppliers: "Suppliers", products: "Products",
 };
 
