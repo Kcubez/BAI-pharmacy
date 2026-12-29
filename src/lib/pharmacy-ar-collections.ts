@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 export interface OverviewCollectionSnapshotResult {
   collected: number;
   invoices: number;
+  minPaidDate?: string | null;
+  maxPaidDate?: string | null;
   collectionByBank: Array<{ bank: string | null; amount: number; invoices: number }>;
   monthly: Array<{ month: string; total: number }>;
 }
@@ -75,6 +77,8 @@ export async function readOverviewCollections(
     snapshotCount: number;
     collected: number;
     invoices: number;
+    minPaidDate: string | null;
+    maxPaidDate: string | null;
     collectionByBank: Array<{ bank: string | null; amount: number; invoices: number }>;
     monthly: Array<{ month: string; total: number }>;
   }>>(Prisma.sql`WITH ${snapshotPeriodsCte(userId)},
@@ -84,6 +88,8 @@ export async function readOverviewCollections(
       (SELECT count(*)::int FROM snapshot_periods) AS "snapshotCount",
       (SELECT COALESCE(sum(amount), 0)::double precision FROM period_rows) AS collected,
       (SELECT count(*)::int FROM period_rows) AS invoices,
+      (SELECT to_char(MIN(paid_date), 'YYYY-MM-DD') FROM period_rows) AS "minPaidDate",
+      (SELECT to_char(MAX(paid_date), 'YYYY-MM-DD') FROM period_rows) AS "maxPaidDate",
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object('bank', bank, 'amount', amount, 'invoices', invoices))
         FROM (
@@ -102,6 +108,8 @@ export async function readOverviewCollections(
   return {
     collected: Number(row.collected ?? 0),
     invoices: Number(row.invoices ?? 0),
+    minPaidDate: row.minPaidDate ?? null,
+    maxPaidDate: row.maxPaidDate ?? null,
     collectionByBank: Array.isArray(row.collectionByBank) ? row.collectionByBank : [],
     monthly: Array.isArray(row.monthly) ? row.monthly : [],
   };

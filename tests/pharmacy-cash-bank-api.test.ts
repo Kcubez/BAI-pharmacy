@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   reconCount: vi.fn(),
   issueFindMany: vi.fn(),
   issueCount: vi.fn(),
+  loadStatement: vi.fn(),
+  cached: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
@@ -23,10 +25,14 @@ vi.mock("@/lib/upstash", () => ({
   checkRateLimit: mocks.limit,
   bumpCacheVersion: mocks.bump,
   publishEvent: mocks.publish,
+  cached: mocks.cached,
 }));
 vi.mock("@/lib/pharmacy-cash-bank", () => ({
   previewCashBankImport: mocks.preview,
   confirmCashBankImport: mocks.confirm,
+}));
+vi.mock("@/lib/pharmacy-cash-bank-statement", () => ({
+  loadCashBankStatement: mocks.loadStatement,
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -39,7 +45,9 @@ vi.mock("@/lib/prisma", () => ({
 import { POST as importPost } from "@/app/api/pharmacy/cash-bank/import/route";
 import { GET as dataGet } from "@/app/api/pharmacy/cash-bank/route";
 import { GET as exportGet } from "@/app/api/pharmacy/cash-bank/export/route";
+import { GET as statementGet } from "@/app/api/pharmacy/cash-bank/statement/route";
 import { ImportSourceError } from "@/lib/pharmacy-source-policy";
+import { buildCashBankFilters } from "@/lib/pharmacy-cash-bank-query";
 
 function makeUpload(mode: string, extra?: Record<string, string>) {
   const wb = XLSX.utils.book_new();
@@ -57,6 +65,10 @@ beforeEach(() => {
   mocks.limit.mockResolvedValue({ ok: true });
   mocks.bump.mockResolvedValue(undefined);
   mocks.publish.mockResolvedValue(undefined);
+  mocks.cached.mockImplementation(async (_ns: string, _uid: string, _key: string, _ttl: number, fn: () => Promise<unknown>) => ({
+    data: await fn(),
+    hit: false,
+  }));
   mocks.entryFindMany.mockResolvedValue([]);
   mocks.entryCount.mockResolvedValue(0);
   mocks.reconFindMany.mockResolvedValue([]);
@@ -70,6 +82,7 @@ it("requires authentication across import, query, and export routes", async () =
   expect((await importPost(makeUpload("preview"))).status).toBe(401);
   expect((await dataGet(new NextRequest("http://localhost/api/pharmacy/cash-bank"))).status).toBe(401);
   expect((await exportGet(new NextRequest("http://localhost/api/pharmacy/cash-bank/export"))).status).toBe(401);
+  expect((await statementGet(new NextRequest("http://localhost/api/pharmacy/cash-bank/statement"))).status).toBe(401);
   expect(mocks.limit).not.toHaveBeenCalled();
 });
 
@@ -152,5 +165,71 @@ it("filters transactions and exports a valid .xlsx workbook", async () => {
   expect(expRes.status).toBe(200);
   expect(expRes.headers.get("content-type")).toContain("spreadsheetml.sheet");
   const wb = XLSX.read(Buffer.from(await expRes.arrayBuffer()), { type: "buffer" });
-  expect(wb.SheetNames).toEqual(["Transactions", "COA Reconciliation", "Import Issues"]);
+  expect(wb.SheetNames).toEqual([
+    "Cash Flow Statement",
+    "Transactions",
+    "COA Reconciliation",
+    "Import Issues",
+  ]);
+});
+
+it("serves cash flow statement and applies flowCategory drill-down filter", async () => {
+  mocks.loadStatement.mockResolvedValueOnce({
+    periods: ["2026-08"],
+    filters: { accounts: ["AYA"], companies: ["Mega"] },
+    counts: { entries: 2613, reconciliations: 21, issues: 2 },
+    scope: { range: "month", period: "2026-08", from: null, to: null, account: null, company: null, label: "2026-08" },
+    statement: { openingBalance: 1197067602.27, closingBalance: 1333005871.71 },
+    tally: { arCollections: { available: false }, apPayments: { available: false } },
+  });
+
+  const stmtRes = await statementGet(
+    new NextRequest("http://localhost/api/pharmacy/cash-bank/statement?range=month&period=2026-08"),
+  );
+  expect(stmtRes.status).toBe(200);
+  expect(stmtRes.headers.get("X-Cache")).toBe("MISS");
+  expect(await stmtRes.json()).toMatchObject({
+    scope: { period: "2026-08" },
+    statement: { openingBalance: 1197067602.27 },
+  });
+  expect(mocks.loadStatement).toHaveBeenCalledWith(
+    "owner",
+    expect.objectContaining({ range: "month", period: "2026-08" }),
+  );
+
+  const drillRes = await dataGet(
+    new NextRequest(
+      "http://localhost/api/pharmacy/cash-bank?tab=transactions&range=month&period=2026-08&flowCategory=customer_receipts&companies=Dr.reddy,Dr.Reddy",
+    ),
+  );
+  expect(drillRes.status).toBe(200);
+  const countCall = mocks.entryCount.mock.calls.at(-1)?.[0];
+  expect(countCall?.where?.AND).toBeDefined();
+});
+
+it("filters reconciliation and issues by covered YYYY-MM periods on custom date ranges", () => {
+  const midMonth = buildCashBankFilters("owner", {
+    tab: "reconciliation",
+    range: "custom",
+    from: "2026-10-01",
+    to: "2026-10-16",
+    q: "",
+    page: 1,
+    limit: 25,
+  });
+  expect(midMonth.reconWhere.period).toBe("2026-10");
+  expect(midMonth.reconWhere.reconcileDate).toBeUndefined();
+  expect(midMonth.issueWhere.period).toBe("2026-10");
+
+  const crossMonth = buildCashBankFilters("owner", {
+    tab: "reconciliation",
+    range: "custom",
+    from: "2026-08-15",
+    to: "2026-09-10",
+    q: "",
+    page: 1,
+    limit: 25,
+  });
+  expect(crossMonth.reconWhere.period).toEqual({ gte: "2026-08", lte: "2026-09" });
+  expect(crossMonth.issueWhere.period).toEqual({ gte: "2026-08", lte: "2026-09" });
 });

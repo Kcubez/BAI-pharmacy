@@ -383,7 +383,7 @@ export function usePharmacyImport() {
   });
 }
 
-export type PharmaDeleteScope = "purchase" | "sales" | "receivable" | "stock" | "levels" | "all";
+export type PharmaDeleteScope = "purchase" | "sales" | "receivable" | "stock" | "levels" | "cash_bank" | "all";
 
 export interface PharmaDeleteResult {
   success: boolean;
@@ -590,14 +590,19 @@ export type CashBankImportResponse =
       summaries: Array<{ sheetName: string; created: number; updated: number; skipped: number }>;
     };
 
+export type { CashBankStatementResponse } from "@/lib/pharmacy-cash-bank-statement";
+
 export type CashBankDataParams = {
-  tab: "transactions" | "reconciliation" | "issues";
+  tab: "statement" | "transactions" | "reconciliation" | "issues";
   range: "all" | "month" | "day" | "week" | "custom";
   period?: string;
   from?: string;
   to?: string;
   account?: string;
   company?: string;
+  flowCategory?: import("@/lib/pharmacy-cash-bank-flow").CashBankFlowCategory;
+  companies?: string;
+  customer?: string;
   q?: string;
   page?: number;
   limit?: number;
@@ -655,7 +660,7 @@ export type CashBankIssueRow = {
 };
 
 export type CashBankApiResponse = {
-  tab: "transactions" | "reconciliation" | "issues";
+  tab: "statement" | "transactions" | "reconciliation" | "issues";
   page: number;
   limit: number;
   total: number;
@@ -714,16 +719,39 @@ export function buildCashBankSearchQuery(params: CashBankDataParams): string {
   if (params.to) qs.set("to", params.to);
   if (params.account) qs.set("account", params.account);
   if (params.company) qs.set("company", params.company);
+  if (params.flowCategory) qs.set("flowCategory", params.flowCategory);
+  if (params.companies) qs.set("companies", params.companies);
+  if (params.customer) qs.set("customer", params.customer);
   if (params.q) qs.set("q", params.q);
   if (params.page) qs.set("page", String(params.page));
   if (params.limit) qs.set("limit", String(params.limit));
   return qs.toString();
 }
 
-export function useCashBankData(params: CashBankDataParams) {
+export function useCashBankData(params: CashBankDataParams, enabled = true) {
   const query = buildCashBankSearchQuery(params);
   return useQuery({
     queryKey: [...pharmacyKeys.all, "cash-bank", query],
     queryFn: ({ signal }) => getJson<CashBankApiResponse>(`/api/pharmacy/cash-bank?${query}`, signal),
+    placeholderData: (previous) => previous,
+    enabled,
+  });
+}
+
+export function useCashBankStatement(
+  params: Omit<CashBankDataParams, "tab" | "page" | "limit" | "q" | "flowCategory" | "companies" | "customer">,
+  enabled = true,
+) {
+  const query = buildCashBankSearchQuery({ ...params, tab: "statement" });
+  return useQuery({
+    queryKey: [...pharmacyKeys.all, "cash-bank-statement", query],
+    queryFn: ({ signal }) =>
+      getJson<import("@/lib/pharmacy-cash-bank-statement").CashBankStatementResponse>(
+        `/api/pharmacy/cash-bank/statement?${query}`,
+        signal,
+      ),
+    staleTime: 30_000,
+    placeholderData: (previous) => previous,
+    enabled,
   });
 }

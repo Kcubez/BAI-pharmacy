@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Popover } from '@base-ui/react/popover';
-import { addDays, addMonths, endOfMonth, format, isValid, parseISO, startOfMonth, startOfYear, subDays, subMonths } from 'date-fns';
+import { addDays, addMonths, endOfMonth, endOfWeek, format, isValid, parseISO, startOfMonth, startOfWeek, startOfYear, subDays, subMonths, subWeeks } from 'date-fns';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,35 +21,73 @@ type Props = {
 };
 
 const dateKey = (date: Date) => format(date, 'yyyy-MM-dd');
-const presets = ['Today', 'Yesterday', 'Last 7 days', 'This month', 'Last month', 'This year', 'Overall', 'Custom range'] as const;
+const presets = ['Today', 'Yesterday', 'This week', 'Last week', 'Last 7 days', 'This month', 'Last month', 'This year', 'Overall', 'Custom range'] as const;
 type Preset = typeof presets[number];
 
 function initialPreset(period: PeriodMode): Preset {
   return period === 'overall' ? 'Overall' : period === 'month' ? 'This month' : period === 'year' ? 'This year' : 'Custom range';
 }
 
-function CalendarMonth({ month, from, to, onSelect }: {
-  month: Date; from: string; to: string; onSelect: (date: string) => void;
+function formatWeekRangeLabel(from: string, to: string): string {
+  const start = parseISO(from);
+  const end = parseISO(to);
+  if (from === to) return format(start, 'd MMM yyyy');
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const sameMonth = sameYear && start.getMonth() === end.getMonth();
+  return `${format(start, sameMonth ? 'd' : sameYear ? 'd MMM' : 'd MMM yyyy')} – ${format(end, 'd MMM yyyy')}`;
+}
+
+function CalendarMonth({ month, from, to, onSelect, onSelectRange }: {
+  month: Date; from: string; to: string; onSelect: (date: string) => void; onSelectRange: (from: string, to: string) => void;
 }) {
   const start = startOfMonth(month);
   const days = endOfMonth(month).getDate();
+  const leadingBlanks = start.getDay();
+  const cells: Array<string | null> = [
+    ...Array.from({ length: leadingBlanks }, () => null),
+    ...Array.from({ length: days }, (_, i) => dateKey(addDays(start, i))),
+  ];
+  const weeks: Array<Array<string | null>> = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    const row = cells.slice(i, i + 7);
+    while (row.length < 7) row.push(null);
+    weeks.push(row);
+  }
   return (
     <div className="min-w-0 flex-1">
       <h3 className="mb-4 text-center text-sm font-semibold">{format(month, 'MMMM yyyy')}</h3>
-      <div className="grid grid-cols-7 gap-y-1 text-center">
+      <div className="grid grid-cols-[28px_repeat(7,minmax(0,1fr))] gap-y-1 text-center">
+        <span className="pb-2 text-[10px] font-medium text-muted-foreground">Wk</span>
         {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => <span key={day} className="pb-2 text-[11px] font-medium text-muted-foreground">{day}</span>)}
-        {Array.from({ length: start.getDay() }, (_, i) => <span key={`blank-${i}`} />)}
-        {Array.from({ length: days }, (_, i) => {
-          const date = dateKey(addDays(start, i));
-          const endpoint = date === from || date === to;
-          const between = from && to && date > from && date < to;
-          return (
-            <button key={date} type="button" aria-label={format(parseISO(date), 'EEEE, d MMMM yyyy')} aria-pressed={Boolean(endpoint || between)}
-              onClick={() => onSelect(date)}
-              className={`h-10 sm:h-8 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${endpoint ? 'rounded-md bg-primary font-semibold text-primary-foreground' : between ? 'bg-primary/10 text-primary' : 'rounded-md text-foreground hover:bg-muted'}`}>
-              {i + 1}
-            </button>
-          );
+        {weeks.flatMap((row, wIdx) => {
+          const validDates = row.filter((d): d is string => d !== null);
+          const rowFrom = validDates[0];
+          const rowTo = validDates[validDates.length - 1];
+          const weekSelected = Boolean(from && to && rowFrom && rowTo && from === rowFrom && to === rowTo);
+          return [
+            <button
+              key={`wk-${wIdx}`}
+              type="button"
+              aria-label={`Select week ${wIdx + 1} (${formatWeekRangeLabel(rowFrom, rowTo)})`}
+              aria-pressed={weekSelected}
+              onClick={() => onSelectRange(rowFrom, rowTo)}
+              className={`mr-1 flex h-10 sm:h-8 items-center justify-center rounded-md text-[10px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${weekSelected ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+            >
+              W{wIdx + 1}
+            </button>,
+            ...row.map((date, dIdx) => {
+              if (!date) return <span key={`blank-${wIdx}-${dIdx}`} />;
+              const endpoint = date === from || date === to;
+              const between = from && to && date > from && date < to;
+              return (
+                <button key={date} type="button" aria-label={format(parseISO(date), 'EEEE, d MMMM yyyy')} aria-pressed={Boolean(endpoint || between)}
+                  onClick={() => onSelect(date)}
+                  className={`h-10 sm:h-8 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${endpoint ? 'rounded-md bg-primary font-semibold text-primary-foreground' : between ? 'bg-primary/10 text-primary' : 'rounded-md text-foreground hover:bg-muted'}`}>
+                  {Number(date.slice(8, 10))}
+                </button>
+              );
+            }),
+          ];
         })}
       </div>
     </div>
@@ -83,11 +121,33 @@ export function DateRangePicker({ period, from, to, coverage, disabled = false, 
     setSelectingEnd(false);
     if (next === 'Overall' || next === 'Custom range') return;
     const today = new Date();
-    const start = next === 'Yesterday' ? subDays(today, 1) : next === 'Last 7 days' ? subDays(today, 6) : next === 'This month' ? startOfMonth(today) : next === 'Last month' ? startOfMonth(subMonths(today, 1)) : next === 'This year' ? startOfYear(today) : today;
-    const end = next === 'This month' ? endOfMonth(today) : next === 'Last month' ? endOfMonth(subMonths(today, 1)) : next === 'This year' ? new Date(today.getFullYear(), 11, 31) : next === 'Yesterday' ? start : today;
+    const start =
+      next === 'Yesterday' ? subDays(today, 1)
+      : next === 'This week' ? startOfWeek(today, { weekStartsOn: 1 })
+      : next === 'Last week' ? startOfWeek(subWeeks(today, 1), { weekStartsOn: 1 })
+      : next === 'Last 7 days' ? subDays(today, 6)
+      : next === 'This month' ? startOfMonth(today)
+      : next === 'Last month' ? startOfMonth(subMonths(today, 1))
+      : next === 'This year' ? startOfYear(today)
+      : today;
+    const end =
+      next === 'This week' ? endOfWeek(today, { weekStartsOn: 1 })
+      : next === 'Last week' ? endOfWeek(subWeeks(today, 1), { weekStartsOn: 1 })
+      : next === 'This month' ? endOfMonth(today)
+      : next === 'Last month' ? endOfMonth(subMonths(today, 1))
+      : next === 'This year' ? new Date(today.getFullYear(), 11, 31)
+      : next === 'Yesterday' ? start
+      : today;
     setDraftFrom(dateKey(start));
     setDraftTo(dateKey(end));
     setMonth(startOfMonth(start));
+  };
+
+  const selectRange = (rangeFrom: string, rangeTo: string) => {
+    setPreset('Custom range');
+    setDraftFrom(rangeFrom);
+    setDraftTo(rangeTo);
+    setSelectingEnd(false);
   };
 
   const selectDate = (date: string) => {
@@ -154,8 +214,8 @@ export function DateRangePicker({ period, from, to, coverage, disabled = false, 
                     <button type="button" aria-label="Previous month" onClick={() => setMonth(subMonths(month, 1))} className="absolute -left-1 -top-1 rounded-md p-1.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><ChevronLeft className="h-4 w-4" /></button>
                     <button type="button" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))} className="absolute -right-1 -top-1 rounded-md p-1.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><ChevronRight className="h-4 w-4" /></button>
                     <div className="flex gap-5">
-                      <CalendarMonth month={month} from={draftFrom} to={draftTo} onSelect={selectDate} />
-                      <div className="hidden min-w-0 flex-1 sm:block"><CalendarMonth month={addMonths(month, 1)} from={draftFrom} to={draftTo} onSelect={selectDate} /></div>
+                      <CalendarMonth month={month} from={draftFrom} to={draftTo} onSelect={selectDate} onSelectRange={selectRange} />
+                      <div className="hidden min-w-0 flex-1 sm:block"><CalendarMonth month={addMonths(month, 1)} from={draftFrom} to={draftTo} onSelect={selectDate} onSelectRange={selectRange} /></div>
                     </div>
                   </div>
                   <p className="mt-3 min-h-4 text-xs text-muted-foreground" aria-live="polite">{selectingEnd ? 'Select an end date.' : !valid ? 'Choose a valid start and end date.' : 'Both dates are included.'}</p>

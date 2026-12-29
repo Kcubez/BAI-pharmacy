@@ -1,9 +1,13 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { validDateOnly } from "@/lib/date-only";
+import {
+  buildFlowCategoryWhere,
+  CASH_BANK_FLOW_CATEGORIES,
+} from "@/lib/pharmacy-cash-bank-flow";
 
 export const cashBankQuerySchema = z.object({
-  tab: z.enum(["transactions", "reconciliation", "issues"]).default("transactions"),
+  tab: z.enum(["statement", "transactions", "reconciliation", "issues"]).default("transactions"),
   range: z.enum(["all", "month", "day", "week", "custom"]).default("all"),
   period: z
     .string()
@@ -13,6 +17,9 @@ export const cashBankQuerySchema = z.object({
   to: z.string().optional(),
   account: z.string().trim().max(200).optional(),
   company: z.string().trim().max(200).optional(),
+  flowCategory: z.enum(CASH_BANK_FLOW_CATEGORIES).optional(),
+  companies: z.string().trim().max(1500).optional(),
+  customer: z.string().trim().max(200).optional(),
   q: z.string().trim().max(200).default(""),
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -54,10 +61,40 @@ export function resolveCashBankDateBounds(input: CashBankQueryInput): { gte?: Da
   return { label: "all" };
 }
 
+export function resolveMonthlyPeriodWhere(
+  input: CashBankQueryInput,
+  bounds: { gte?: Date; lt?: Date },
+): { period?: string | { gte?: string; lte?: string } } {
+  if (input.range === "month" && input.period) {
+    return { period: input.period };
+  }
+  if (bounds.gte || bounds.lt) {
+    const startYm = bounds.gte ? bounds.gte.toISOString().slice(0, 7) : undefined;
+    const endYm = bounds.lt
+      ? new Date(bounds.lt.getTime() - 1).toISOString().slice(0, 7)
+      : undefined;
+    if (startYm && endYm && startYm === endYm) {
+      return { period: startYm };
+    }
+    return {
+      period: {
+        ...(startYm ? { gte: startYm } : {}),
+        ...(endYm ? { lte: endYm } : {}),
+      },
+    };
+  }
+  return {};
+}
+
 export function buildCashBankFilters(userId: string, input: CashBankQueryInput) {
   const bounds = resolveCashBankDateBounds(input);
   const periodFilter = input.range === "month" && input.period ? { period: input.period } : {};
+  const monthlyPeriodFilter = resolveMonthlyPeriodWhere(input, bounds);
   const q = input.q.trim();
+  const companiesList = input.companies
+    ? input.companies.split(",").map((c) => c.trim()).filter(Boolean)
+    : undefined;
+  const flowWhere = buildFlowCategoryWhere(input.flowCategory, companiesList, input.customer);
 
   const entryWhere: Prisma.CashBankEntryWhereInput = {
     userId,
@@ -68,6 +105,7 @@ export function buildCashBankFilters(userId: string, input: CashBankQueryInput) 
       : {}),
     ...(input.account ? { accountRaw: input.account } : {}),
     ...(input.company ? { companyRaw: input.company } : {}),
+    ...(flowWhere ? { AND: [flowWhere] } : {}),
     ...(q
       ? {
           OR: [
@@ -86,10 +124,7 @@ export function buildCashBankFilters(userId: string, input: CashBankQueryInput) 
   const reconWhere: Prisma.CashBankReconciliationWhereInput = {
     userId,
     deletedAt: null,
-    ...periodFilter,
-    ...(bounds.gte || bounds.lt
-      ? { reconcileDate: { ...(bounds.gte ? { gte: bounds.gte } : {}), ...(bounds.lt ? { lt: bounds.lt } : {}) } }
-      : {}),
+    ...monthlyPeriodFilter,
     ...(input.account ? { accountRaw: input.account } : {}),
     ...(q
       ? {
@@ -106,7 +141,7 @@ export function buildCashBankFilters(userId: string, input: CashBankQueryInput) 
   const issueWhere: Prisma.CashBankImportIssueWhereInput = {
     userId,
     deletedAt: null,
-    ...periodFilter,
+    ...monthlyPeriodFilter,
     ...(q
       ? {
           OR: [
@@ -131,6 +166,9 @@ export function parseCashBankSearchParams(params: URLSearchParams) {
     to: params.get("to") || undefined,
     account: params.get("account") || undefined,
     company: params.get("company") || undefined,
+    flowCategory: params.get("flowCategory") || undefined,
+    companies: params.get("companies") || undefined,
+    customer: params.get("customer") || undefined,
     q: params.get("q") ?? undefined,
     page: params.get("page") ?? undefined,
     limit: params.get("limit") ?? undefined,
