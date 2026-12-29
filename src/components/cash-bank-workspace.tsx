@@ -586,19 +586,21 @@ function IssuesTable({ rows }: { rows: CashBankIssueRow[] }) {
       <TableBody>
         {rows.map((r) => (
           <TableRow key={r.id} className="hover:bg-muted/30">
-            <TableCell className="whitespace-nowrap tabular-nums">{r.period}</TableCell>
-            <TableCell>
+            <TableCell className="align-top whitespace-nowrap tabular-nums">{r.period}</TableCell>
+            <TableCell className="align-top">
               <Badge variant={r.severity === "error" ? "destructive" : "secondary"}>
                 {r.severity}
               </Badge>
             </TableCell>
-            <TableCell className="whitespace-nowrap">
+            <TableCell className="align-top whitespace-nowrap">
               <Badge variant="outline">{ISSUE_LABELS[r.issueKind] ?? r.issueKind}</Badge>
             </TableCell>
-            <TableCell className="whitespace-nowrap">{r.sourceSheet ?? "—"}</TableCell>
-            <TableCell className="tabular-nums">{r.sourceRowNumber ?? "—"}</TableCell>
-            <TableCell className="max-w-md break-words">{r.message}</TableCell>
-            <TableCell className="max-w-xs break-all text-xs text-muted-foreground tabular-nums">
+            <TableCell className="align-top whitespace-nowrap">{r.sourceSheet ?? "—"}</TableCell>
+            <TableCell className="align-top tabular-nums">{r.sourceRowNumber ?? "—"}</TableCell>
+            <TableCell className="min-w-64 max-w-md align-top whitespace-normal break-words">
+              {r.message}
+            </TableCell>
+            <TableCell className="min-w-60 max-w-sm align-top whitespace-normal break-all font-mono text-xs text-muted-foreground tabular-nums">
               {r.rawData ? JSON.stringify(r.rawData) : "—"}
             </TableCell>
           </TableRow>
