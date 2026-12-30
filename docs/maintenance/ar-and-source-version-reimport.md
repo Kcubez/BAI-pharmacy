@@ -29,7 +29,7 @@ Use the three files in `02-sales/`, selecting one sales type at a time. To switc
 - Corrected files that remove the first or last dated MA EI row have a narrower preview coverage; rows outside that visible range remain unchanged. Review this boundary before confirming a replacement.
 - Ordinary imports reject another filename covering the same channel/date range. An explicit replacement is required to switch sources.
 - MA EI v2 keys include dates/customer/record occurrence. Existing legacy MA EI identities require explicit replacement to prevent migration duplicates.
-- Long consolidated reports are rejected rather than mixed with the monthly source files. `Sale By Details 2026(I Stock,Mega,Zifam).xlsx` is not an additional sales upload.
+- Long consolidated reports are rejected rather than mixed with the monthly source files. `99-do-not-upload/Sale By Details 2026(I Stock,Mega,Zifam).xlsx` is not an additional sales upload.
 
 The consolidated file genuinely differs: August iStock is 292,770 above the monthly source; MA EI calendar July differs by -5,310,620 and August by +109,896,961. The importer does not silently decide those differences are corrections. The monthly files are the reference set for this reimport procedure.
 

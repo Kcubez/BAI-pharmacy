@@ -23,7 +23,7 @@ it("keeps the missing Alvor debt and separate Mega invoice dates",()=>{
 });
 
 it("skips October dated invoice references in preview and reconciliation", () => {
-  const file = "data-files/new data files/October Purchase order and Invoice 2026.xlsx";
+  const file = "data-files/01-purchase/October Purchase order and Invoice 2026.xlsx";
   const sheets = readPharmacyWorkbook(readFileSync(file));
   for (const name of ["31.10.26", "16.10.26"]) {
     const sheet = sheets.find(item => item.sheetName === name)!;
@@ -39,7 +39,7 @@ it("skips October dated invoice references in preview and reconciliation", () =>
 });
 
 it("excludes the November Invoice total row from purchase reconciliation", () => {
-  const file = "data-files/new data files/November Purchase Order and Invoice2026(new).xlsx";
+  const file = "data-files/01-purchase/November Purchase Order and Invoice2026(new).xlsx";
   const invoices = readPharmacyWorkbook(readFileSync(file)).filter(sheet => detectPharmaSheetKind(sheet) === "invoice");
   expect(invoices.map(sheet => sheet.sheetName)).toEqual(["Invoice"]);
   const rows = parseInvoiceSheet(invoices[0], "owner");
@@ -63,7 +63,7 @@ it.each([
   ["October Purchase order and Invoice 2026.xlsx", 226, 1064653285],
   ["November Purchase Order and Invoice2026(new).xlsx", 203, 892774222.40],
 ])("matches the payable ledger with the gross open invoice rows in %s", (file, count, total) => {
-  const buffer = readFileSync(`data-files/new data files/${file}`);
+  const buffer = readFileSync(`data-files/01-purchase/${file}`);
   const sheet = readPharmacyWorkbook(buffer).find(item => detectPharmaSheetKind(item) === "invoice")!;
   const rows = purchasePayableOpenRows(sheet, "owner");
   expect(rows).toHaveLength(count);

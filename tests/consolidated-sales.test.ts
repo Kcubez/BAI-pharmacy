@@ -4,11 +4,11 @@ import { expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { confirmSales, previewSales, planSales, splitSales } from "@/lib/consolidated-sales";
 
-const path = "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx";
+const path = "data-files/99-do-not-upload/Sale By Details 2026(I Stock,Mega,Zifam).xlsx";
 it.skipIf(!existsSync(path))("partitions the original workbook and reconciles each month", () => {
   const groups = splitSales(readFileSync(path), "owner");
   const plans = planSales(groups, []);
-  const november = "data-files/02-sales/derived-monthly-imports/November 2026 sales by items detail (partial).xlsx";
+  const november = "data-files/99-do-not-upload/November 2026 sales by items detail (partial).xlsx";
   if (existsSync(november)) {
     const partial = splitSales(readFileSync(november), "owner");
     const stored = [...partial.values()].flatMap(group => group.rows.map(r => ({

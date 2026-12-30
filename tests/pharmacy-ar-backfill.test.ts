@@ -43,7 +43,7 @@ it.skipIf(!existsSync(source))("backfills the three reporting months and their r
   }
 });
 
-const sepOctNovSource = "data-files/new data files/Sep Oct Nov Receivable 2026.xlsx";
+const sepOctNovSource = "data-files/03-receivable/Sep Oct Nov Receivable 2026.xlsx";
 it.skipIf(!existsSync(sepOctNovSource))("stores monthly collections for Sep, Oct and Nov during backfill when Dec is active", async () => {
   db.receivable.findMany.mockResolvedValue(["2025-12-01", "2026-12-01"].map(date => ({
     sourceSheet: "Dec", sourceFileName: "Dec Receivable.xlsx", invoiceDate: new Date(date),

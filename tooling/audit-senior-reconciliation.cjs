@@ -35,7 +35,7 @@ for(const sheet of parser.readPharmacyWorkbook(fs.readFileSync('data-files/03-re
  const sameMonth=open.filter(r=>r.invoiceDate?.getUTCMonth()+1===month);
  report.receivable.push({sheet:sheet.sheetName,rows:rows.length,byStatus,openAmount:sum(open),invoiceMonthOpenAmount:sum(sameMonth),firstWinsMonthOpenAmount:sum([...groups.values()].map(g=>g[0]).filter(r=>['pending','overdue'].includes(r.paymentStatus)&&r.invoiceDate?.getUTCMonth()+1===month)),duplicateGroups:[...groups].filter(([,v])=>v.length>1).map(([key,rows])=>({key,rows})),parsed:rows});
 }
-const combined=X.readFile('data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx');
+const combined=X.readFile('data-files/99-do-not-upload/Sale By Details 2026(I Stock,Mega,Zifam).xlsx');
 for(const sheet of combined.SheetNames){const byMonth={};for(const r of X.utils.sheet_to_json(combined.Sheets[sheet])){const get=makeRowAccessor(r),d=X.SSF.parse_date_code(get('date','order date'));if(!d||d.y!==2026)continue;const m=String(d.m).padStart(2,'0');byMonth[m]=(byMonth[m]??0)+(toNumber(get('amount'))??0);}report.combinedSales.push({sheet,byMonth});}
 const rawAr=X.readFile('data-files/03-receivable/jun july aug receivable.xlsx');
 report.rawAugust=[];

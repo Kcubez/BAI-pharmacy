@@ -538,8 +538,14 @@ export function useMegaMapping() {
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message ?? "Mapping import failed.");
       return response.json() as Promise<MegaPreview>;
     },
-    onSuccess: result => {
-      if (result.saved) void client.invalidateQueries({ queryKey: pharmacyKeys.all });
+    onSuccess: (result, variables) => {
+      if (result.saved) {
+        void client.invalidateQueries({ queryKey: pharmacyKeys.all });
+        toast.success(`${variables.file.name}: ${result.count.toLocaleString()} Mega customer mappings saved`);
+      }
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Mapping import failed.");
     },
   });
 }
@@ -573,8 +579,14 @@ export function useConsolidatedSales() {
       }
       return response.json() as Promise<SalesUploadResult>;
     },
-    onSuccess: result => {
-      if ("batchId" in result) void client.invalidateQueries({ queryKey: pharmacyKeys.all });
+    onSuccess: (result, variables) => {
+      if ("batchId" in result) {
+        void client.invalidateQueries({ queryKey: pharmacyKeys.all });
+        toast.success(`${variables.file.name}: +${result.created.toLocaleString()} sales lines added`);
+      }
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Sales import failed.");
     },
   });
 }

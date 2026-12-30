@@ -21,8 +21,8 @@ it("isolates invoices by date and name, ignoring blanks, amounts and conflicting
     .map(r => r.originalName)).toEqual(["B", "B", null, null, "C"]);
 });
 
-const credit = "data-files/new data files/AKM Dec26 Mega Credit.xlsx";
-const details = "data-files/Sale By Details 2026(I Stock,Mega,Zifam).xlsx";
+const credit = "data-files/07-mega-customer-mapping/AKM Dec26 Mega Credit.xlsx";
+const details = "data-files/99-do-not-upload/Sale By Details 2026(I Stock,Mega,Zifam).xlsx";
 it.skipIf(!existsSync(credit) || !existsSync(details))("checks the real Mega workbook against sales detail", () => {
   const result = parseMegaMapping(XLSX.read(readFileSync(credit)));
   const sheet = XLSX.read(readFileSync(details), { sheets: "Mega" }).Sheets.Mega;

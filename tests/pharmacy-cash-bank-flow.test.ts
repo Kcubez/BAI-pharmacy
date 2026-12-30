@@ -10,7 +10,7 @@ import {
   UNSPECIFIED_CUSTOMER_TOKEN,
 } from "@/lib/pharmacy-cash-bank-flow";
 
-const DATA_DIR = path.join(process.cwd(), "data-files", "new data files");
+const DATA_DIR = path.join(process.cwd(), "data-files", "06-cash-bank");
 
 const WORKBOOKS = [
   { period: "2026-06", file: "June Cash And Bank2026 (1).xlsx", expectedTfDiff: 1_925_000 },

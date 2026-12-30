@@ -1,16 +1,19 @@
-# data-files — Actual distributor workbooks (dev seed + owner demo)
+# Pharmacy source workbooks
 
-Upload via **Pharmacy Import**. Folders group files by domain. AR snapshots and sales source replacements require explicit type selection and confirmation; do not delete all data to switch source versions. See `docs/maintenance/ar-and-source-version-reimport.md`.
+Open **Pharmacy Import** (`/pharmacy/import`) and use the tab listed for the files you need.
 
-| Folder | Files | Answers demo question |
-|---|---|---|
-| `01-purchase/` | June/July/August Purchase Order And Invoice2026 + Purchase Order 6.7.8 (PO-only duplicate) | ⑤ Supplier payment priority (AP/Purchases) |
-| `02-sales/` | june/july/august sales by items detail (iStock + MA EI + Mega) | ① Company health, ⑥ Target risk |
-| `03-receivable/` | jun july aug receivable — select Receivable + Replace complete AR snapshot; latest August sheet only | ④ Customer AR follow-up |
-| `04-stock/` | June,July,August 2026 Stock (snapshots) + JUNE/JULY/AUGUST 2026 STOCK (iStock movement) | ② Overstock, ③ Reorder qty |
-| `05-lots-returns/` | STOCK BY PRICE (Min/Max) + Stock Status Exp Date (lots) + Exp Date Mega (lots) + EXP StoreIn List (name+batch lots) + RETURN QTY | ②/③ levels + near-expiry + returns |
+| Folder | Import tab and file scope |
+|---|---|
+| `01-purchase/` | **Upload workbook**. Use **Purchase Invoice → Reconcile purchase source** for invoice repairs. Select **Purchase Order** or **Price List** separately when needed. |
+| `02-sales/` | **Upload workbook**. The June–August monthly workbooks are the reference for those months. Review each channel and its dates before choosing **Replace selected sales period**. The derived September and October files are grouped separately. |
+| `03-receivable/` | **Upload workbook → Receivable**. Use **Replace complete AR snapshot** only for the complete snapshot that should be current. Use the historical AR option for earlier snapshots. |
+| `04-stock/` | **Upload workbook**. The combined workbook supplies stock snapshots. The individual monthly iStock files supply stock movement. |
+| `05-lots-returns/` | **Upload workbook**. These exports cover stock min/max, expiry, store-in and returns. |
+| `06-cash-bank/` | **Cash & Bank**. Check the reporting month in preview. |
+| `07-mega-customer-mapping/` | **Mega Customer Mapping** for the Mega credit workbook. |
 
-> `Purchase Order 6.7.8.xlsx` duplicates the monthly PO sheets — safe to skip
-> (importKey dedup skips it anyway).
+## Skip during routine uploads
 
-Do not add the root consolidated `Sale By Details 2026(I Stock,Mega,Zifam).xlsx` to the monthly sales imports. It overlaps and differs from their totals. MA EI files cross calendar boundaries; review actual source dates in preview.
+`99-do-not-upload/` holds the overlapping PO-only file, another combined stock version, the consolidated sales source, the partial November sales extract, and an Excel temporary lock file. It also holds `older-purchase-versions/` containing the superseded September 21 June–August purchase workbooks (the latest December 14 June–December versions are in `01-purchase/`). The older purchase and stock files have different contents from their counterparts. Keep them for comparison and verify the intended source before switching versions.
+
+See the [AR and sales repair instructions](../docs/maintenance/ar-and-source-version-reimport.md) and [purchase reconciliation instructions](../docs/maintenance/purchase-source-reconciliation.md) for source replacement.

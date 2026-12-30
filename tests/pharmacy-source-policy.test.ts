@@ -52,7 +52,7 @@ it("resolves abbreviated month tabs without treating report names as abbreviatio
   expect(() => snapshotPeriod("Sep Report", "Receivable 2026.xlsx", [])).toThrow();
 });
 
-const newReceivables = "data-files/new data files/Sep Oct Nov Receivable 2026.xlsx";
+const newReceivables = "data-files/03-receivable/Sep Oct Nov Receivable 2026.xlsx";
 it.skipIf(!existsSync(newReceivables))("reconciles monthly snapshot returns to the three Excel Report totals", () => {
   const file = readFileSync(newReceivables);
   const workbook = XLSX.read(file);

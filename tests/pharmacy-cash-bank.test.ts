@@ -5,7 +5,7 @@ import * as XLSX from "xlsx";
 import { expect, it } from "vitest";
 import { parseCashBankWorkbook } from "@/lib/pharmacy-cash-bank";
 
-const DIR = "data-files/new data files";
+const DIR = "data-files/06-cash-bank";
 const WORKBOOKS = [
   { file: "June Cash And Bank2026 (1).xlsx", period: "2026-06", entries: 2395, postTotalRows: [], hasNegatives: true },
   { file: "July Bank And Cash2026.xlsx", period: "2026-07", entries: 2693, postTotalRows: [], hasNegatives: false },

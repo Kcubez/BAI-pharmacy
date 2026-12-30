@@ -36,7 +36,7 @@ export function CashBankImport({ onHistory }: { onHistory: () => void }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
           <Landmark className="h-5 w-5 text-primary" />
-          Cash &amp; Bank Import (Phase 1)
+          Cash &amp; Bank Import
         </CardTitle>
         <CardDescription>
           Upload a monthly Cash &amp; Bank workbook (.xlsx, up to 10 MB). Each workbook imports raw{" "}
@@ -62,7 +62,7 @@ export function CashBankImport({ onHistory }: { onHistory: () => void }) {
           />
           <p className="text-xs text-muted-foreground">
             Raw source values, sheet names, exact Excel row numbers, negative amounts, and actual COA
-            reconciliation dates are preserved. Unconfirmed accounting calculations are deferred to Phase 2.
+            reconciliation dates are preserved.
           </p>
         </div>
 
