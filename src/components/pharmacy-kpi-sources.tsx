@@ -41,11 +41,11 @@ export function PharmacyKpiSources({metric,period,company,reportAt,expectedAmoun
           {metric==="comparison" && <TableHead>Component</TableHead>}<TableHead>Excel file</TableHead><TableHead>Sheet</TableHead><TableHead className="text-right">Records</TableHead><TableHead className="text-right">{metric==="comparison"?"Contribution":"Amount"} (MMK)</TableHead>
         </TableRow></TableHeader><TableBody>
           {data.rows.map((row,index)=><TableRow key={`${row.component}:${row.fileName}:${row.sheetName}:${index}`}>
-            {metric==="comparison" && <TableCell className="whitespace-nowrap">{row.component==="collection"?"Collection":"Purchases (subtracted)"}</TableCell>}
-            <TableCell className="min-w-40 max-w-72 break-words font-medium">{row.fileName??"Source not recorded"}</TableCell>
-            <TableCell className="min-w-28 max-w-48 break-words text-muted-foreground">{row.sheetName??"Sheet not recorded"}</TableCell>
-            <TableCell className="text-right tabular-nums">{row.records.toLocaleString()}</TableCell>
-            <TableCell className="whitespace-nowrap text-right tabular-nums">{amount(row.amount)}</TableCell>
+            {metric==="comparison" && <TableCell className="align-top whitespace-nowrap">{row.component==="collection"?"Collection":"Purchases (subtracted)"}</TableCell>}
+            <TableCell className="min-w-40 max-w-72 align-top whitespace-normal break-words font-medium">{row.fileName??"Source not recorded"}</TableCell>
+            <TableCell className="min-w-28 max-w-48 align-top whitespace-normal break-words text-muted-foreground">{row.sheetName??"Sheet not recorded"}</TableCell>
+            <TableCell className="align-top text-right tabular-nums">{row.records.toLocaleString()}</TableCell>
+            <TableCell className="align-top whitespace-nowrap text-right tabular-nums">{amount(row.amount)}</TableCell>
           </TableRow>)}
           {!data.rows.length && <TableRow><TableCell colSpan={metric==="comparison"?5:4} className="py-6 text-center text-muted-foreground">{data.totalSources ? "No sources on this page." : "No contributing records for this selection."}</TableCell></TableRow>}
         </TableBody></Table></div>

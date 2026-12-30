@@ -81,7 +81,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { AdminUser } from '@/lib/api';
@@ -271,13 +270,15 @@ export default function AdminUsersPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-foreground">Role</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select value={field.value} onValueChange={(val) => { if (val) field.onChange(val); }}>
                         <FormControl>
                           <SelectTrigger className="bg-muted border-border text-foreground">
-                            <SelectValue placeholder="Select a role" />
+                            <span className="truncate">
+                              {field.value === 'admin' ? 'Admin' : field.value === 'user' ? 'User' : 'Select a role'}
+                            </span>
                           </SelectTrigger>
                         </FormControl>
-                        <SelectContent className="bg-muted border-border text-foreground">
+                        <SelectContent alignItemWithTrigger={false} className="bg-muted border-border text-foreground">
                           <SelectItem value="user">User</SelectItem>
                           <SelectItem value="admin">Admin</SelectItem>
                         </SelectContent>
@@ -355,13 +356,15 @@ export default function AdminUsersPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-foreground">Role</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select value={field.value} onValueChange={(val) => { if (val) field.onChange(val); }}>
                       <FormControl>
                         <SelectTrigger className="bg-muted border-border text-foreground">
-                          <SelectValue placeholder="Select a role" />
+                          <span className="truncate">
+                            {field.value === 'admin' ? 'Admin' : field.value === 'user' ? 'User' : 'Select a role'}
+                          </span>
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent className="bg-muted border-border text-foreground">
+                      <SelectContent alignItemWithTrigger={false} className="bg-muted border-border text-foreground">
                         <SelectItem value="user">User</SelectItem>
                         <SelectItem value="admin">Admin</SelectItem>
                       </SelectContent>
@@ -447,10 +450,16 @@ export default function AdminUsersPage() {
                       <Skeleton className="h-10 w-48 bg-muted" />
                     </TableCell>
                     <TableCell>
+                      <Skeleton className="h-6 w-20 bg-muted rounded-full" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="h-6 w-24 bg-muted" />
+                    </TableCell>
+                    <TableCell>
                       <Skeleton className="h-6 w-16 bg-muted rounded-full" />
                     </TableCell>
                     <TableCell>
-                      <Skeleton className="h-6 w-20 bg-muted rounded-full" />
+                      <Skeleton className="h-6 w-16 bg-muted rounded-full" />
                     </TableCell>
                     <TableCell>
                       <Skeleton className="h-5 w-24 bg-muted" />

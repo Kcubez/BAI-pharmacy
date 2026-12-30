@@ -32,11 +32,18 @@ export function TablePager({
         Showing <span className="font-medium text-foreground">{from.toLocaleString()}–{to.toLocaleString()}</span> of <span className="font-medium text-foreground">{total.toLocaleString()}</span>
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Select value={String(limit)} onValueChange={(v) => onLimit(Number(v))} disabled={isLoading}>
+        <Select
+          value={String(limit)}
+          onValueChange={(v) => {
+            const n = Number(v);
+            if (v && Number.isFinite(n) && n > 0) onLimit(n);
+          }}
+          disabled={isLoading}
+        >
           <SelectTrigger className="h-8 w-24 text-xs font-semibold">
             {limit} / page
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent alignItemWithTrigger={false}>
             {[10, 25, 50, 100].map((n) => (
               <SelectItem key={n} value={String(n)}>
                 {n} / page

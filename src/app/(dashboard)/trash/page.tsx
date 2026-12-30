@@ -11,7 +11,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import {
   Table,
@@ -178,9 +177,9 @@ export default function TrashPage() {
               <label className="text-xs font-semibold uppercase text-slate-500">Record Type</label>
               <Select value={type} onValueChange={handleTypeChange}>
                 <SelectTrigger className="h-9 w-full bg-card md:w-56">
-                  <SelectValue />
+                  <span className="truncate">{typeLabels[type]}</span>
                 </SelectTrigger>
-                <SelectContent className="bg-card">
+                <SelectContent alignItemWithTrigger={false} className="max-h-[min(20rem,var(--available-height))] bg-card">
                   <SelectItem value="all">{typeLabels.all}</SelectItem>
                   <SelectItem value="customers">{typeLabels.customers}</SelectItem>
                   <SelectItem value="sales">{typeLabels.sales}</SelectItem>

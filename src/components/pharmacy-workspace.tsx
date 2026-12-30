@@ -1283,7 +1283,7 @@ function PayablesView() {
                         </TableCell>
                         <TableCell className="text-muted-foreground">{r.dueDate ? r.dueDate.slice(0, 10) : "Unknown"}{r.dueDateEstimated && <span className="block text-xs">From invoice date + credit term</span>}</TableCell>
                         <TableCell>{r.creditTermDays == null ? "—" : `${r.creditTermDays} days`}</TableCell>
-                        <TableCell className="max-w-64 text-xs text-muted-foreground"><span className="block break-words">{r.sourceFileName || "Source not recorded"}</span>{r.sourceSheet && <span className="block">{r.sourceSheet}</span>}</TableCell>
+                        <TableCell className="min-w-44 max-w-64 align-top whitespace-normal break-words text-xs text-muted-foreground"><span className="block">{r.sourceFileName || "Source not recorded"}</span>{r.sourceSheet && <span className="block">{r.sourceSheet}</span>}</TableCell>
                       </TableRow>
                     ))}
                     {d.priority.length === 0 && !q.isPending && (
@@ -1645,7 +1645,7 @@ function PharmacyUploadView({onHistory}:{onHistory:()=>void}) {
           <CardContent>
             {mutation.isPending && (
               <p className="mb-3 text-sm text-muted-foreground">
-                Please wait while refresh the page. 
+                Importing workbook, please wait…
               </p>
             )}
             <div className="overflow-x-auto rounded-lg border">

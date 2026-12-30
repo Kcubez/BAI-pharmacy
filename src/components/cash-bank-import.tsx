@@ -206,14 +206,14 @@ export function CashBankImport({ onHistory }: { onHistory: () => void }) {
                     <TableBody>
                       {preview.issuesPreview.map((issue, idx) => (
                         <TableRow key={`${issue.sourceSheet}-${issue.sourceRowNumber}-${idx}`}>
-                          <TableCell>
+                          <TableCell className="align-top">
                             <Badge variant="outline">
                               {ISSUE_LABELS[issue.issueKind] ?? issue.issueKind}
                             </Badge>
                           </TableCell>
-                          <TableCell>{issue.sourceSheet}</TableCell>
-                          <TableCell className="tabular-nums">{issue.sourceRowNumber}</TableCell>
-                          <TableCell className="max-w-md break-words">{issue.message}</TableCell>
+                          <TableCell className="align-top">{issue.sourceSheet}</TableCell>
+                          <TableCell className="align-top tabular-nums">{issue.sourceRowNumber}</TableCell>
+                          <TableCell className="min-w-64 max-w-md align-top whitespace-normal break-words">{issue.message}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
